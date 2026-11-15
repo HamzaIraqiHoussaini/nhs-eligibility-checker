@@ -25,6 +25,7 @@ interface ActivityRecordItem {
 export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigate }) => {
   const {
     user,
+    session,
     profile,
     role,
     isLeadership: authIsLeadership,
@@ -175,7 +176,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigate }) 
     };
 
     loadStats();
-  }, [user, profile?.id, profile?.role, authIsLeadership]);
+  }, [user, session?.access_token, profile?.id, profile?.role, profile?.grade_level, authIsLeadership]);
 
   const isRestricted =
     authIsRestricted || profile?.is_restricted || profile?.role === 'kicked_out';
@@ -242,7 +243,9 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigate }) 
                   ? 'Administration'
                   : isLeadership
                   ? 'Executive Leadership'
-                  : `Grade ${profile?.grade_level || 11}`}
+                  : profile?.grade_level
+                  ? `Grade ${profile.grade_level}`
+                  : 'Chapter Member'}
               </span>
             </div>
             <h1 className="font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary tracking-tight font-normal">

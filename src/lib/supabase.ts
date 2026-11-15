@@ -56,7 +56,24 @@ export async function checkEmailAllowlist(email: string): Promise<{
 }
 
 /**
- * Fetch profile with automatic fallback creation if missing
+ * Helper to detect if a PostgREST / Supabase error was caused by an expired or refreshing JWT
+ */
+function isJwtOrAuthError(err: { code?: string; message?: string; details?: string } | null): boolean {
+  if (!err) return false;
+  const code = String(err.code || '').toUpperCase();
+  const msg = `${err.message || ''} ${err.details || ''}`.toLowerCase();
+  return (
+    code === 'PGRST301' ||
+    code === '401' ||
+    msg.includes('jwt') ||
+    msg.includes('token') ||
+    msg.includes('expired') ||
+    msg.includes('unauthorized')
+  );
+}
+
+/**
+ * Fetch profile with automatic token-refresh retry and safe fallback creation if genuinely missing
  */
 export async function fetchUserProfile(userId: string, userEmail: string): Promise<Profile | null> {
   const cleanEmail = (userEmail || '').trim().toLowerCase();
@@ -69,19 +86,49 @@ export async function fetchUserProfile(userId: string, userEmail: string): Promi
       .eq('id', userId)
       .maybeSingle();
 
+    // If the access token just expired when loading the dashboard directly, force a token refresh and retry immediately
+    if (error && isJwtOrAuthError(error)) {
+      console.warn('[CAS NHS] Access token expired during profile fetch; refreshing session and retrying...');
+      const { data: refreshData, error: refreshErr } = await supabase.auth.refreshSession();
+      if (!refreshErr && refreshData?.session) {
+        const retryById = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle();
+        data = retryById.data;
+        error = retryById.error;
+      }
+    }
+
     if (error) {
       console.warn('[CAS NHS] Error fetching profile by id, attempting email fallback:', error.message);
     }
 
     // 2. Fallback lookup by email (case-insensitive) if ID lookup yielded no row
+    let emailError: { code?: string; message?: string; details?: string } | null = null;
     if (!data && cleanEmail) {
-      const { data: byEmail, error: emailErr } = await supabase
+      let { data: byEmail, error: emailErr } = await supabase
         .from('profiles')
         .select('*')
         .ilike('email', cleanEmail)
         .maybeSingle();
 
+      if (emailErr && isJwtOrAuthError(emailErr)) {
+        const { data: refreshData, error: refreshErr } = await supabase.auth.refreshSession();
+        if (!refreshErr && refreshData?.session) {
+          const retryByEmail = await supabase
+            .from('profiles')
+            .select('*')
+            .ilike('email', cleanEmail)
+            .maybeSingle();
+          byEmail = retryByEmail.data;
+          emailErr = retryByEmail.error;
+        }
+      }
+
       if (emailErr) {
+        emailError = emailErr;
         console.warn('[CAS NHS] Error fetching profile by email:', emailErr.message);
       } else if (byEmail) {
         data = byEmail;
@@ -92,9 +139,17 @@ export async function fetchUserProfile(userId: string, userEmail: string): Promi
       return data as Profile;
     }
 
-    // 3. Fallback auto-provisioning: consult authoritative allowlist table to get assigned role & name
+    // CRITICAL GUARD: If the profile lookup failed due to a network, RLS, or expired-JWT error,
+    // NEVER fall through to fabricating a default Grade 11 profile or overwriting the DB row!
+    if (error || emailError) {
+      console.warn('[CAS NHS] Aborting profile auto-provisioning because lookup encountered a query error.');
+      return null;
+    }
+
+    // 3. Fallback auto-provisioning (only when both queries succeeded with 0 rows for a brand-new user):
+    // Consult authoritative allowlist table to get assigned role & name
     let assignedRole: UserRole = cleanEmail === 'hiraqihoussaini@cas.ac.ma' ? 'leadership' : 'member';
-    let assignedName: string = cleanEmail.split('@')[0];
+    let assignedName: string = cleanEmail === 'hiraqihoussaini@cas.ac.ma' ? 'Hamza Iraqi Houssaini' : cleanEmail.split('@')[0];
 
     try {
       const { data: allowlistData } = await supabase
@@ -115,22 +170,28 @@ export async function fetchUserProfile(userId: string, userEmail: string): Promi
       id: userId,
       email: cleanEmail,
       full_name: assignedName,
-      grade_level: (assignedRole === 'supervisor' || assignedRole === 'administrator') ? undefined : 11,
+      grade_level:
+        assignedRole === 'supervisor' || assignedRole === 'administrator'
+          ? null
+          : cleanEmail === 'hiraqihoussaini@cas.ac.ma'
+          ? 12
+          : null,
       role: assignedRole,
       is_on_probation: false,
       probation_count: 0,
       is_restricted: false,
     };
 
+    // Use ignoreDuplicates: true so auto-provisioning can NEVER clobber an existing database row
     const { data: created, error: insertError } = await supabase
       .from('profiles')
-      .upsert(newProfile)
+      .upsert(newProfile, { onConflict: 'id', ignoreDuplicates: true })
       .select()
       .maybeSingle();
 
     if (insertError) {
       console.error('[CAS NHS] Error auto-creating profile:', insertError.message);
-      return newProfile as Profile;
+      return null;
     }
     return (created || newProfile) as Profile;
   } catch (unexpected) {
