@@ -687,7 +687,7 @@ export const MyProjectsView: React.FC = () => {
       case 'pending_supervisor':
         return (
           <span className="status-pill" style={{ backgroundColor: '#EFF6FF', color: '#1E3A8A', border: '1px solid #BFDBFE' }}>
-            <Clock size={12} /> {isStaffOrLeadership ? 'Stage 2: Pending Supervisor Review' : 'Under Review'}
+            <Clock size={12} /> {isStaffOrLeadership ? 'Stage 2: Pending NHS Supervisor Review' : 'Under Review'}
           </span>
         );
       case 'pending_administrator':
@@ -1228,7 +1228,7 @@ export const MyProjectsView: React.FC = () => {
                         )}
                         <div style={{ display: 'flex', gap: '1.25rem', fontSize: '0.8rem', color: 'var(--color-text-muted)', flexWrap: 'wrap' }}>
                           <span><strong>Leaders:</strong> {project.leaders}</span>
-                          <span><strong>Advisor:</strong> {project.advisor_name}</span>
+                          <span><strong>Project Supervisor:</strong> {project.advisor_name || '—'}</span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                             <Calendar size={13} /> {project.event_date}
                           </span>
@@ -1543,7 +1543,7 @@ export const MyProjectsView: React.FC = () => {
 
                       <div style={{ display: 'flex', gap: '1.25rem', fontSize: '0.8rem', color: 'var(--color-text-muted)', flexWrap: 'wrap', alignItems: 'center' }}>
                         <span><strong>Leaders:</strong> {project.leaders}</span>
-                        <span><strong>Supervisor:</strong> {project.advisor_name || 'Faculty Advisor'}</span>
+                        <span><strong>Project Supervisor:</strong> {project.advisor_name || '—'}</span>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                           <Calendar size={13} /> {project.event_date}
                         </span>
@@ -1727,7 +1727,7 @@ export const MyProjectsView: React.FC = () => {
 
                       <div style={{ display: 'flex', gap: '1.25rem', fontSize: '0.78rem', color: 'var(--color-text-muted)', flexWrap: 'wrap' }}>
                         <span><strong>Leaders:</strong> {project.leaders}</span>
-                        <span><strong>Supervisor:</strong> {project.advisor_name || 'Faculty Advisor'}</span>
+                        <span><strong>Project Supervisor:</strong> {project.advisor_name || '—'}</span>
                         <span><strong>Location:</strong> {project.location}</span>
                       </div>
                     </div>

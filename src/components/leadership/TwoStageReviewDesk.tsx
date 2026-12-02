@@ -702,7 +702,7 @@ export const TwoStageReviewDesk: React.FC = () => {
       <div style={{ marginBottom: '2.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
           <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', color: 'var(--color-navy)', margin: 0 }}>
-            Stage 2: Awaiting Advisor / Supervisor Sign-Off ({pendingStage2.length})
+            Stage 2: Awaiting NHS Supervisor Sign-Off ({pendingStage2.length})
           </h2>
           {isSupervisor && (
             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-oxford)', textTransform: 'uppercase' }}>
@@ -727,7 +727,7 @@ export const TwoStageReviewDesk: React.FC = () => {
                         {p.project_title}
                       </h3>
                       <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                        Sponsor: {p.advisor_name} • Date: {p.event_date}
+                        Project Supervisor: {p.advisor_name || '—'} • Date: {p.event_date}
                       </div>
                       {rev1.isDecided && (
                         <div style={{ fontSize: '0.76rem', color: '#166534', backgroundColor: '#F0FDF4', padding: '0.2rem 0.5rem', borderRadius: '3px', marginTop: '0.35rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -885,7 +885,7 @@ export const TwoStageReviewDesk: React.FC = () => {
               {selectedProposal.project_title}
             </h2>
             <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '1.5rem' }}>
-              Proposed by: <strong>{selectedProposal.leaders}</strong> • Advisor: <strong>{selectedProposal.advisor_name}</strong>
+              Proposed by: <strong>{selectedProposal.leaders}</strong> • Project Supervisor: <strong>{selectedProposal.advisor_name || '—'}</strong>
             </div>
 
             {/* Multi-Stage Review Attribution & Audit Card */}
@@ -926,7 +926,7 @@ export const TwoStageReviewDesk: React.FC = () => {
                   const r2 = resolveStageReviewer(2, selectedProposal, profilesMap);
                   return (
                     <div style={{ padding: '0.65rem 0.85rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', borderLeft: r2.decision === 'approved' ? '3px solid #10B981' : r2.decision === 'rejected' ? '3px solid #EF4444' : '3px solid #94A3B8' }}>
-                      <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Stage 2: Supervisor</div>
+                      <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Stage 2: NHS Supervisor</div>
                       <div style={{ fontWeight: 700, fontSize: '0.82rem', color: r2.decision === 'approved' ? '#166534' : r2.decision === 'rejected' ? '#991B1B' : '#64748B', textTransform: 'capitalize', marginTop: '0.15rem' }}>
                         {r2.decision ? `${r2.decision}` : 'Pending Determination'}
                       </div>
@@ -1387,10 +1387,10 @@ export const TwoStageReviewDesk: React.FC = () => {
             {isAdministrator && (selectedProposal.status === 'pending_leadership' || selectedProposal.status === 'pending_supervisor') && (
               <div style={{ marginTop: '1.5rem', padding: '1rem 1.25rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', borderRadius: '8px' }}>
                 <div style={{ fontWeight: 600, color: 'var(--color-navy)', fontSize: '0.88rem' }}>
-                  Awaiting Prior Round Approvals (Stage {selectedProposal.status === 'pending_leadership' ? '1: Leadership' : '2: Faculty Supervisor'})
+                  Awaiting Prior Round Approvals (Stage {selectedProposal.status === 'pending_leadership' ? '1: Leadership' : '2: NHS Supervisor'})
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-                  As Chapter Administrator, your final authorization unlocks once the proposal passes Stage 1 (Leadership) and Stage 2 (Faculty Supervisor). You will receive an automated alert when it enters Level 3.
+                  As Chapter Administrator, your final authorization unlocks once the proposal passes Stage 1 (Leadership) and Stage 2 (NHS Supervisor). You will receive an automated alert when it enters Level 3.
                 </div>
               </div>
             )}
@@ -1399,11 +1399,11 @@ export const TwoStageReviewDesk: React.FC = () => {
             {isLeadership && (selectedProposal.status === 'pending_supervisor' || selectedProposal.status === 'pending_administrator') && (
               <div style={{ marginTop: '1.5rem', padding: '1rem 1.25rem', backgroundColor: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '8px' }}>
                 <div style={{ fontWeight: 600, color: 'var(--color-navy)', fontSize: '0.88rem' }}>
-                  {selectedProposal.status === 'pending_supervisor' ? 'Stage 2: Awaiting Faculty Supervisor Determination' : 'Stage 3: Awaiting Chapter Administrator Final Authorization'}
+                  {selectedProposal.status === 'pending_supervisor' ? 'Stage 2: Awaiting NHS Supervisor Determination' : 'Stage 3: Awaiting Chapter Administrator Final Authorization'}
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
                   {selectedProposal.status === 'pending_supervisor'
-                    ? 'Student leadership has approved this proposal for Stage 2. Authorization is currently awaiting determination from Chapter Faculty Supervisor Laura Hayes.'
+                    ? 'Student leadership has approved this proposal for Stage 2. Authorization is currently awaiting determination from NHS Supervisor Laura Hayes.'
                     : 'This proposal has passed Stage 1 and Stage 2 and is currently in Level 3 awaiting final executive sign-off from Chapter Administrator.'}
                 </div>
               </div>
@@ -1416,7 +1416,7 @@ export const TwoStageReviewDesk: React.FC = () => {
                   Stage 3: Forwarded to Chapter Administrator for Final Authorization
                 </div>
                 <div style={{ fontSize: '0.8rem', color: '#4C1D95', marginTop: '0.25rem' }}>
-                  Faculty Supervisor authorization recorded. The proposal is currently under final check by the Chapter Administrator.
+                  NHS Supervisor authorization recorded. The proposal is currently under final check by the Chapter Administrator.
                 </div>
               </div>
             )}
@@ -1430,7 +1430,7 @@ export const TwoStageReviewDesk: React.FC = () => {
                   {isLeadership
                     ? 'Stage 1 Leadership Determination (First Round)'
                     : isSupervisor
-                    ? 'Stage 2 Faculty Supervisor Determination (Second Round)'
+                    ? 'Stage 2 NHS Supervisor Determination (Second Round)'
                     : 'Stage 3 Executive Administrator Determination (Final Authorization)'}
                 </h3>
                 <textarea

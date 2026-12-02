@@ -287,6 +287,56 @@ test('Review Desk correctly partitions all 3 stages and resolved queues', () => 
   assert.strictEqual(resolved.length, 5);
 });
 
+test('Stage 2 NHS Supervisor resolution ignores Project Supervisor (advisor_name)', () => {
+  const resolveStage2 = (proposal, profilesMap) => {
+    const decision = proposal.supervisor_decision;
+    const reviewerId = proposal.supervisor_reviewer_id;
+    const fallbackName = proposal.supervisor_reviewer_name || 'NHS Supervisor';
+    const defaultRole = 'NHS Supervisor';
+
+    if (reviewerId && profilesMap && profilesMap[reviewerId]) {
+      const prof = profilesMap[reviewerId];
+      return {
+        isDecided: Boolean(decision),
+        reviewerName: prof.full_name,
+        reviewerRole: prof.role === 'supervisor' ? 'NHS Supervisor' : prof.role,
+      };
+    }
+    return {
+      isDecided: Boolean(decision),
+      reviewerName: fallbackName,
+      reviewerRole: defaultRole,
+    };
+  };
+
+  const pendingProposal = {
+    id: 'prop-entrepreneurship',
+    project_title: 'Entrepreneurship Competition',
+    advisor_name: 'Mr Arrim',
+    status: 'pending_leadership',
+  };
+  const profilesMap = {
+    'nhs-sup-1': { full_name: 'Laura Hayes', role: 'supervisor' },
+  };
+
+  const unresolved = resolveStage2(pendingProposal, profilesMap);
+  assert.strictEqual(unresolved.isDecided, false);
+  assert.strictEqual(unresolved.reviewerName, 'NHS Supervisor');
+  assert.notStrictEqual(unresolved.reviewerName, 'Mr Arrim');
+  assert.strictEqual(unresolved.reviewerRole, 'NHS Supervisor');
+
+  const decidedProposal = {
+    ...pendingProposal,
+    supervisor_decision: 'approved',
+    supervisor_reviewer_id: 'nhs-sup-1',
+    status: 'pending_administrator',
+  };
+  const resolved = resolveStage2(decidedProposal, profilesMap);
+  assert.strictEqual(resolved.isDecided, true);
+  assert.strictEqual(resolved.reviewerName, 'Laura Hayes');
+  assert.strictEqual(resolved.reviewerRole, 'NHS Supervisor');
+});
+
 // -----------------------------------------------------------------------------
 // 5. Verification Summary
 // -----------------------------------------------------------------------------

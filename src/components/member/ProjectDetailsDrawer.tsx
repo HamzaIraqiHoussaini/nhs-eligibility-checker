@@ -1011,7 +1011,7 @@ export const ProjectDetailsDrawer: React.FC<ProjectDetailsDrawerProps> = ({
       case 'pending_supervisor':
         return (
           <span className="status-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#DBEAFE', color: '#1E40AF' }}>
-            <Clock size={13} /> {isStaffOrLeadership ? 'Stage 2: Pending Supervisor Review' : 'Under Review'}
+            <Clock size={13} /> {isStaffOrLeadership ? 'Stage 2: Pending NHS Supervisor Review' : 'Under Review'}
           </span>
         );
       case 'pending_leadership':
@@ -1139,7 +1139,7 @@ export const ProjectDetailsDrawer: React.FC<ProjectDetailsDrawerProps> = ({
                         Proposal Approval Status
                       </div>
                       <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', marginTop: '0.1rem' }}>
-                        Student Leadership &rarr; Faculty Supervisor &rarr; NHS Administration
+                        Student Leadership &rarr; NHS Supervisor &rarr; NHS Administration
                       </div>
                     </div>
                   </div>
@@ -1191,7 +1191,7 @@ export const ProjectDetailsDrawer: React.FC<ProjectDetailsDrawerProps> = ({
                       {s2Approved ? <Check size={14} /> : s2Rejected ? <X size={14} /> : '2'}
                     </div>
                     <div>
-                      <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--color-navy)' }}>Stage 2: Faculty Advisor</div>
+                      <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--color-navy)' }}>Stage 2: NHS Supervisor</div>
                       <div style={{ fontSize: '0.68rem', color: s2Approved ? '#16A34A' : s2Rejected ? '#DC2626' : s2Pending ? '#1D4ED8' : '#64748B', fontWeight: 600 }}>
                         {s2Approved ? 'Approved' : s2Rejected ? 'Declined' : s2Pending ? 'In Review' : 'Awaiting Stage 1'}
                       </div>
@@ -1255,13 +1255,13 @@ export const ProjectDetailsDrawer: React.FC<ProjectDetailsDrawerProps> = ({
                       )}
                     </div>
                     <div style={{ fontSize: '0.82rem', color: 'var(--color-navy)', fontWeight: 600 }}>
-                      {s1.reviewerName ? (
+                      {(s1.isDecided || s1Approved || s1Rejected) && s1.reviewerName ? (
                         <span>Reviewed by: <strong>{s1.reviewerName}</strong></span>
                       ) : (
                         <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>Pending Leadership Review</span>
                       )}
                     </div>
-                    {s1.reviewerRole && (
+                    {(s1.isDecided || s1Approved || s1Rejected) && s1.reviewerRole && (
                       <div style={{ fontSize: '0.72rem', color: 'var(--color-oxford)', marginTop: '0.15rem' }}>
                         Role: {s1.reviewerRole}
                       </div>
@@ -1290,7 +1290,7 @@ export const ProjectDetailsDrawer: React.FC<ProjectDetailsDrawerProps> = ({
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
                       <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>
-                        Stage 2: Faculty Supervisor
+                        Stage 2: NHS Supervisor
                       </span>
                       {s2Approved ? (
                         <span className="status-pill eligible" style={{ fontSize: '0.66rem', padding: '0.1rem 0.4rem' }}>
@@ -1311,15 +1311,15 @@ export const ProjectDetailsDrawer: React.FC<ProjectDetailsDrawerProps> = ({
                       )}
                     </div>
                     <div style={{ fontSize: '0.82rem', color: 'var(--color-navy)', fontWeight: 600 }}>
-                      {s2.reviewerName ? (
+                      {(s2.isDecided || s2Approved || s2Rejected) && s2.reviewerName ? (
                         <span>Reviewed by: <strong>{s2.reviewerName}</strong></span>
                       ) : (
                         <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
-                          {s2Waiting ? 'Awaiting Stage 1' : `Assigned: ${project.advisor_name || 'Faculty Advisor'}`}
+                          {s2Waiting ? 'Awaiting Stage 1' : 'Pending NHS Supervisor Review'}
                         </span>
                       )}
                     </div>
-                    {s2.reviewerRole && (
+                    {(s2.isDecided || s2Approved || s2Rejected) && s2.reviewerRole && (
                       <div style={{ fontSize: '0.72rem', color: 'var(--color-oxford)', marginTop: '0.15rem' }}>
                         Role: {s2.reviewerRole}
                       </div>
@@ -1369,17 +1369,15 @@ export const ProjectDetailsDrawer: React.FC<ProjectDetailsDrawerProps> = ({
                       )}
                     </div>
                     <div style={{ fontSize: '0.82rem', color: 'var(--color-navy)', fontWeight: 600 }}>
-                      {s3.reviewerName ? (
-                        <span>Confirmed by: <strong>{s3.reviewerName}</strong></span>
-                      ) : s3Approved ? (
-                        <span>Confirmed by: <strong>Chapter Administrator</strong></span>
+                      {s3.isDecided || s3Approved || s3Rejected ? (
+                        <span>Confirmed by: <strong>{s3.reviewerName || 'Chapter Administrator'}</strong></span>
                       ) : (
                         <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
                           {s3Waiting ? 'Awaiting Stage 2' : 'Pending NHS Admin Final Confirmation'}
                         </span>
                       )}
                     </div>
-                    {s3.reviewerRole && (
+                    {(s3.isDecided || s3Approved || s3Rejected) && s3.reviewerRole && (
                       <div style={{ fontSize: '0.72rem', color: 'var(--color-oxford)', marginTop: '0.15rem' }}>
                         Role: {s3.reviewerRole}
                       </div>
@@ -1547,7 +1545,7 @@ export const ProjectDetailsDrawer: React.FC<ProjectDetailsDrawerProps> = ({
                       </div>
                       <div>
                         <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--color-navy)', marginBottom: '0.25rem' }}>
-                          Designated Supervisor:
+                          Project Supervisor:
                         </label>
                         <input
                           type="text"
@@ -1585,7 +1583,7 @@ export const ProjectDetailsDrawer: React.FC<ProjectDetailsDrawerProps> = ({
                 ) : (
                   <div style={{ marginTop: '0.4rem', fontSize: '0.82rem', color: '#334155', display: 'flex', gap: '1.5rem', flexWrap: 'wrap' }}>
                     <span><strong>Date:</strong> {project.event_date || '—'}</span>
-                    <span><strong>Supervisor:</strong> {project.advisor_name || 'Faculty Advisor'}</span>
+                    <span><strong>Project Supervisor:</strong> {project.advisor_name || '—'}</span>
                     {project.created_at && (
                       <span style={{ color: 'var(--color-text-muted)' }}>
                         <strong>Proposed on:</strong> {new Date(project.created_at).toLocaleDateString()}
@@ -1687,10 +1685,10 @@ export const ProjectDetailsDrawer: React.FC<ProjectDetailsDrawerProps> = ({
 
             <div style={{ backgroundColor: 'var(--color-canvas)', border: '1px solid var(--color-border)', padding: '0.85rem 1rem' }}>
               <span style={{ display: 'block', fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 700, marginBottom: '0.2rem' }}>
-                Designated Advisor
+                Project Supervisor
               </span>
               <strong style={{ fontSize: '0.92rem', color: 'var(--color-navy)' }}>
-                {project.advisor_name || 'Faculty Advisor'}
+                {project.advisor_name || '—'}
               </strong>
             </div>
           </div>

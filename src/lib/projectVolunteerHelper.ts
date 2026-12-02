@@ -339,8 +339,8 @@ export function resolveStageReviewer(
     reviewerId = proposal.supervisor_reviewer_id;
     reviewedAt = proposal.supervisor_reviewed_at;
     notes = proposal.supervisor_notes;
-    fallbackName = proposal.supervisor_reviewer_name || proposal.advisor_name || 'Faculty Advisor';
-    defaultRole = 'Faculty Supervisor';
+    fallbackName = proposal.supervisor_reviewer_name || 'NHS Supervisor';
+    defaultRole = 'NHS Supervisor';
   } else if (stage === 3) {
     decision = proposal.administrator_decision || (proposal.status === 'approved' || proposal.status === 'completed' ? 'approved' : undefined);
     reviewerId = proposal.administrator_reviewer_id;
@@ -357,7 +357,7 @@ export function resolveStageReviewer(
       isDecided: Boolean(decision),
       decision,
       reviewerName: prof.full_name,
-      reviewerRole: prof.role === 'administrator' ? 'Chapter Administrator' : prof.role === 'supervisor' ? 'Faculty Supervisor' : 'Leadership Reviewer',
+      reviewerRole: prof.role === 'administrator' ? 'Chapter Administrator' : prof.role === 'supervisor' ? 'NHS Supervisor' : 'Leadership Reviewer',
       reviewedAt,
       notes,
     };
@@ -375,7 +375,7 @@ export function resolveStageReviewer(
       isDecided: Boolean(decision || auditComment.content.includes('APPROVED') || auditComment.content.includes('REJECTED')),
       decision: decision || (auditComment.content.includes('APPROVED') ? 'approved' : 'rejected'),
       reviewerName: auditComment.author_name || fallbackName,
-      reviewerRole: auditComment.author_role === 'administrator' ? 'Chapter Administrator' : auditComment.author_role === 'supervisor' ? 'Faculty Supervisor' : defaultRole,
+      reviewerRole: auditComment.author_role === 'administrator' ? 'Chapter Administrator' : auditComment.author_role === 'supervisor' ? 'NHS Supervisor' : defaultRole,
       reviewedAt: reviewedAt || auditComment.created_at,
       notes: notes || undefined,
     };

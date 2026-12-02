@@ -357,7 +357,7 @@ export const ProjectProposalForm: React.FC<ProjectProposalFormProps> = ({
     if (isSubmitting) {
       const missing: string[] = [];
       if (!projectTitle.trim()) missing.push('Proposed Project Title');
-      if (!advisorName.trim()) missing.push('Faculty Advisor Name');
+      if (!advisorName.trim()) missing.push('Project Supervisor Name');
       if (!eventDate) missing.push('Estimated Event Date');
       if (!location.trim()) missing.push('Event Location');
       if (!background.trim()) missing.push('Project Background & Community Need');
@@ -656,7 +656,7 @@ export const ProjectProposalForm: React.FC<ProjectProposalFormProps> = ({
           <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', marginTop: '0.2rem' }}>
             {isEditing
               ? 'Update your proposal details. Saving changes will resubmit the proposal for leadership review.'
-              : 'Proposed to: NHS Leadership & Faculty Advisor'}
+              : 'Proposed to: NHS Leadership & NHS Supervisor'}
           </div>
         </div>
 
@@ -749,12 +749,12 @@ export const ProjectProposalForm: React.FC<ProjectProposalFormProps> = ({
 
             <div>
               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-                Faculty Advisor Name (Required for submission)
+                Project Supervisor Name (Required for submission)
               </label>
               <input
                 type="text"
                 disabled={isLimitReached}
-                placeholder="e.g. Faculty Advisor Name"
+                placeholder="e.g. Mr. Arrim or Ms. Smith (teacher supervising this event)"
                 value={advisorName}
                 onChange={e => setAdvisorName(e.target.value)}
                 style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem', outline: 'none' }}
@@ -1410,7 +1410,7 @@ export const ProjectProposalForm: React.FC<ProjectProposalFormProps> = ({
                   Two-Stage Review:
                 </span>
                 <span style={{ color: 'var(--color-text-muted)' }}>
-                  Leadership Review &rarr; Supervisor Review
+                  Leadership Review &rarr; NHS Supervisor Review
                 </span>
               </div>
             </div>
