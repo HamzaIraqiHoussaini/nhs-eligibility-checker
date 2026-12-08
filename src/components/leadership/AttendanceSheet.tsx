@@ -15,6 +15,7 @@ import {
   CheckCheck,
   RotateCcw,
 } from 'lucide-react';
+import { StudioHeader, StatusPill, EmptyCanvas } from '../ui/StudioPrimitives';
 
 function getMondaysInMonth(year: number, month: number): string[] {
   const mondays: string[] = [];
@@ -382,377 +383,338 @@ export const AttendanceSheet: React.FC = () => {
   });
 
   const activeDisplay = selectedMondayDate ? formatMondayDisplay(selectedMondayDate) : null;
+  const recordedCount = members.filter((m) => !!attendanceMap[m.id]).length;
+  const presentCount = members.filter((m) => attendanceMap[m.id] === 'present').length;
+  const tardyCount = members.filter((m) => attendanceMap[m.id] === 'tardy').length;
+  const absentCount = members.filter((m) => attendanceMap[m.id] === 'absent').length;
+  const excusedCount = members.filter((m) => attendanceMap[m.id] === 'excused').length;
 
   return (
-    <div style={{ maxWidth: '1150px', margin: '0 auto', padding: '1.5rem 0 3.5rem' }}>
-      
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-oxford)', fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>
-            <CalendarIcon size={16} /> Chapter Governance
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem', paddingBottom: '2.5rem' }}>
+      <StudioHeader
+        eyebrow="Council Governance"
+        title="Attendance Calendar"
+        subtitle="Record weekly meeting attendance (Present, Tardy, Absent, Excused) and monitor probation thresholds."
+        actions={
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+            <StatusPill tone="emerald"><span className="font-mono tabular-nums">{presentCount} Present</span></StatusPill>
+            <StatusPill tone="amber"><span className="font-mono tabular-nums">{tardyCount} Tardy</span></StatusPill>
+            <StatusPill tone="rose"><span className="font-mono tabular-nums">{absentCount} Absent</span></StatusPill>
+            <StatusPill tone="cobalt"><span className="font-mono tabular-nums">{excusedCount} Excused</span></StatusPill>
+            <StatusPill tone="neutral"><span className="font-mono tabular-nums">{recordedCount}/{members.length} Marked</span></StatusPill>
           </div>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.4rem', color: 'var(--color-navy)', margin: 0 }}>
-            Attendance & Calendar
-          </h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.92rem', marginTop: '0.35rem' }}>
-            Manage chapter meetings, track member attendance, and review historical records. All meetings are held on Mondays.
-          </p>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Chapter Rules Reminder Banner */}
-      <div style={{
-        backgroundColor: 'var(--color-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: '8px',
-        padding: '1rem 1.25rem',
-        marginBottom: '1.75rem',
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: '0.85rem',
-      }}>
-        <AlertTriangle size={20} color="var(--color-terracotta)" style={{ marginTop: '2px', flexShrink: 0 }} />
+      {/* Chapter Rules Reminder Strip */}
+      <div
+        className="studio-card"
+        style={{
+          backgroundColor: 'var(--sig-amber-bg)',
+          borderColor: 'var(--sig-amber-border)',
+          padding: '0.95rem 1.25rem',
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: '0.85rem',
+        }}
+      >
+        <AlertTriangle size={18} color="var(--sig-amber-text)" style={{ marginTop: '2px', flexShrink: 0 }} />
         <div>
-          <strong style={{ color: 'var(--color-navy)', fontSize: '0.9rem', display: 'block', marginBottom: '0.2rem' }}>
-            Chapter Rules Reminder
+          <strong style={{ color: 'var(--text-primary)', fontSize: '0.9rem', display: 'block', marginBottom: '0.15rem' }}>
+            Chapter Standing &amp; Probation Trigger Policy
           </strong>
-          <span style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-            Accumulation of {rules.absences_for_probation || 2} unexcused absence{(rules.absences_for_probation || 2) === 1 ? '' : 's'} within a single semester constitutes grounds for automatic probationary status. <strong>Every {rules.tardies_per_absence || 3} tardies count as 1 unexcused absence.</strong> Accumulating two probations results in chapter dismissal and account restriction.
+          <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            Accumulating {rules.absences_for_probation || 2} unexcused absence{(rules.absences_for_probation || 2) === 1 ? '' : 's'} within a semester triggers automatic probationary status. <strong style={{ color: 'var(--text-primary)' }}>Every {rules.tardies_per_absence || 3} tardies count as 1 unexcused absence.</strong> Two probations result in chapter dismissal and account restriction.
           </span>
         </div>
       </div>
 
-      {/* Stitch Dual-Pane Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: '1.5rem', alignItems: 'start' }}>
-        
-        {/* LEFT PANE: Monday Month Browser */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          
-          {/* Month Controller */}
-          <div className="sharp-card" style={{ padding: '1rem 1.25rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid var(--color-border)', paddingBottom: '0.75rem' }}>
-              <button
-                type="button"
-                className="btn-inspect"
-                onClick={handlePrevMonth}
-                title="Previous Month"
-                style={{ padding: '0.35rem' }}
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.15rem', color: 'var(--color-navy)', margin: 0 }}>
-                {monthLabel}
-              </h3>
-              <button
-                type="button"
-                className="btn-inspect"
-                onClick={handleNextMonth}
-                title="Next Month"
-                style={{ padding: '0.35rem' }}
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
+      {/* Horizontal Monday Session Chip Strip + Month Switcher */}
+      <div className="studio-card" style={{ padding: '1.1rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <CalendarIcon size={15} color="var(--accent)" />
+            <span className="studio-eyebrow" style={{ color: 'var(--text-primary)' }}>Monday Sessions Browser</span>
+          </div>
 
-            {/* List of Mondays */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-              {mondays.map((dateStr) => {
-                const { dayNum, monthShort, fullDate } = formatMondayDisplay(dateStr);
-                const summary = attendanceSummaries[dateStr];
-                const hasRecordedAttendance = summary && summary.total > 0;
-                const isSelected = selectedMondayDate === dateStr;
-
-                return (
-                  <div
-                    key={dateStr}
-                    onClick={() => handleSelectMonday(dateStr)}
-                    style={{
-                      padding: '0.85rem 1rem',
-                      border: isSelected ? '2px solid var(--color-navy)' : '1px solid var(--color-border)',
-                      backgroundColor: isSelected ? '#F0F9FF' : '#FFFFFF',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      transition: 'all 0.15s ease',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <div style={{
-                        backgroundColor: isSelected ? 'var(--color-navy)' : 'var(--color-canvas)',
-                        color: isSelected ? '#FFFFFF' : 'var(--color-navy)',
-                        border: '1px solid var(--color-border)',
-                        padding: '0.25rem 0.5rem',
-                        textAlign: 'center',
-                        minWidth: '42px',
-                      }}>
-                        <div style={{ fontSize: '0.62rem', fontWeight: 700, textTransform: 'uppercase' }}>
-                          {monthShort}
-                        </div>
-                        <div style={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1 }}>
-                          {dayNum}
-                        </div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>
-                          Monday Session
-                        </div>
-                        <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--color-navy)' }}>
-                          {fullDate.split(',')[0]}, {monthShort} {dayNum}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      {hasRecordedAttendance ? (
-                        <div style={{ textAlign: 'right' }}>
-                          <span className="status-pill eligible" style={{ fontSize: '0.68rem', padding: '0.2rem 0.45rem' }}>
-                            Filed
-                          </span>
-                          {summary && (
-                            <div style={{ fontSize: '0.66rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-                              {summary.present}P{summary.tardy > 0 ? ` • ${summary.tardy}T` : ''} • {summary.absent}A
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="status-pill" style={{ backgroundColor: '#F1F5F9', color: 'var(--color-text-muted)', fontSize: '0.68rem', padding: '0.2rem 0.45rem' }}>
-                          Pending
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+            <button
+              type="button"
+              className="studio-btn-secondary"
+              onClick={handlePrevMonth}
+              title="Previous Month"
+              style={{ padding: '0.38rem 0.55rem', borderRadius: '10px' }}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <h3 className="font-display" style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, minWidth: '148px', textAlign: 'center' }}>
+              {monthLabel}
+            </h3>
+            <button
+              type="button"
+              className="studio-btn-secondary"
+              onClick={handleNextMonth}
+              title="Next Month"
+              style={{ padding: '0.38rem 0.55rem', borderRadius: '10px' }}
+            >
+              <ChevronRight size={16} />
+            </button>
           </div>
         </div>
 
-        {/* RIGHT PANE: Active Record Sheet */}
-        <div className="sharp-card" style={{ padding: '0', overflow: 'hidden' }}>
-          
-          {/* Pane Header */}
-          <div style={{
-            padding: '1.15rem 1.5rem',
-            backgroundColor: '#F8FAFC',
-            borderBottom: '1px solid var(--color-border)',
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '0.65rem' }}>
+          {mondays.map((dateStr) => {
+            const { dayNum, monthShort, fullDate } = formatMondayDisplay(dateStr);
+            const summary = attendanceSummaries[dateStr];
+            const hasRecordedAttendance = summary && summary.total > 0;
+            const isSelected = selectedMondayDate === dateStr;
+
+            return (
+              <button
+                key={dateStr}
+                type="button"
+                onClick={() => handleSelectMonday(dateStr)}
+                style={{
+                  textAlign: 'left',
+                  padding: '0.75rem 0.85rem',
+                  borderRadius: '12px',
+                  border: '1px solid',
+                  borderColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
+                  backgroundColor: isSelected ? 'var(--accent-soft)' : 'var(--bg-well)',
+                  color: 'var(--text-primary)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.65rem',
+                  transition: 'all 0.14s ease',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+                  <div
+                    style={{
+                      backgroundColor: isSelected ? 'var(--accent)' : 'var(--bg-surface)',
+                      color: isSelected ? 'var(--accent-on)' : 'var(--text-primary)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: '10px',
+                      padding: '0.3rem 0.52rem',
+                      textAlign: 'center',
+                      minWidth: '44px',
+                    }}
+                  >
+                    <div className="font-mono" style={{ fontSize: '0.58rem', fontWeight: 700, textTransform: 'uppercase' }}>
+                      {monthShort}
+                    </div>
+                    <div className="font-display tabular-nums" style={{ fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.05 }}>
+                      {dayNum}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="studio-label" style={{ fontSize: '0.62rem' }}>Monday</div>
+                    <div style={{ fontWeight: 600, fontSize: '0.84rem', color: 'var(--text-primary)' }}>
+                      {fullDate.split(',')[0].slice(0, 3)}, {monthShort} {dayNum}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ textAlign: 'right' }}>
+                  {hasRecordedAttendance ? (
+                    <div>
+                      <StatusPill tone="emerald">Filed</StatusPill>
+                      {summary && (
+                        <div className="font-mono tabular-nums" style={{ fontSize: '0.64rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                          {summary.present}P{summary.tardy > 0 ? `·${summary.tardy}T` : ''}·{summary.absent}A
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <StatusPill tone="neutral">Pending</StatusPill>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Active Roll-Call Matrix Card */}
+      <div className="studio-card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div
+          style={{
+            padding: '1.15rem 1.4rem',
+            backgroundColor: 'var(--bg-elevated)',
+            borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            gap: '1rem',
-          }}>
-            <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Active Record Sheet
-              </div>
-              <h2 style={{
-                fontFamily: 'var(--font-serif)',
-                fontSize: '1.35rem',
-                color: 'var(--color-navy)',
-                margin: '0.15rem 0 0',
-                whiteSpace: 'nowrap',
-              }}>
-                {activeDisplay?.fullDate || 'Select a Monday'}
-              </h2>
-            </div>
-
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0 }}>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ fontSize: '0.78rem', padding: '0.4rem 0.75rem', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
-                onClick={handleClear}
-                title="Reset selections"
-              >
-                <RotateCcw size={13} /> Clear
-              </button>
-
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ fontSize: '0.78rem', padding: '0.4rem 0.75rem', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
-                onClick={handleMarkAllPresent}
-              >
-                <CheckCheck size={14} /> Mark All Present
-              </button>
-
-              <button
-                type="button"
-                className="btn-primary"
-                style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
-                disabled={saving}
-                onClick={handleSaveAttendance}
-              >
-                <Save size={13} /> {saving ? 'Saving...' : 'Commit Attendance'}
-              </button>
-            </div>
+            flexWrap: 'wrap',
+            gap: '0.85rem',
+          }}
+        >
+          <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+            <div className="studio-eyebrow">Active Record Sheet</div>
+            <h2 className="font-display" style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0.18rem 0 0' }}>
+              {activeDisplay?.fullDate || 'Select a Monday'}
+            </h2>
           </div>
 
-          {saveSuccess && (
-            <div style={{ padding: '0.75rem 1.25rem', backgroundColor: 'var(--color-sage-bg)', borderBottom: '1px solid #A7F3D0', color: 'var(--color-sage-text)', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <CheckCircle2 size={14} /> Attendance committed successfully. Chapter probation triggers reconciled.
-            </div>
-          )}
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', flexShrink: 0 }}>
+            <button
+              type="button"
+              className="studio-btn-secondary"
+              style={{ fontSize: '0.78rem', padding: '0.45rem 0.85rem' }}
+              onClick={handleClear}
+              title="Reset selections"
+            >
+              <RotateCcw size={13} /> Clear
+            </button>
 
-          {/* Roster Table */}
-          <div style={{ overflowX: 'auto' }}>
-            <table className="roster-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ backgroundColor: '#F1F5F9', borderBottom: '1px solid var(--color-border)' }}>
-                  <th style={{ padding: '0.75rem 1.25rem' }}>Inducted Member</th>
-                  <th style={{ padding: '0.75rem 1.25rem' }}>Standing</th>
-                  <th style={{ padding: '0.75rem 1.25rem', textAlign: 'center' }}>Check-in Status</th>
-                  <th style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>Present</th>
-                  <th style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>Tardy</th>
-                  <th style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>Absent</th>
-                  <th style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>Excused</th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>
-                      No active members found on chapter roll.
-                    </td>
-                  </tr>
-                ) : (
-                  members.map((member) => {
-                    const status = attendanceMap[member.id];
-                    return (
-                      <tr key={member.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                        <td style={{ padding: '0.75rem 1.25rem' }}>
-                          <div style={{ fontWeight: 600, color: 'var(--color-navy)' }}>{member.full_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>{member.email}</div>
-                        </td>
+            <button
+              type="button"
+              className="studio-btn-secondary"
+              style={{ fontSize: '0.78rem', padding: '0.45rem 0.85rem' }}
+              onClick={handleMarkAllPresent}
+            >
+              <CheckCheck size={14} /> Mark All Present
+            </button>
 
-                        <td style={{ padding: '0.75rem 1.25rem' }}>
-                          {member.is_restricted ? (
-                            <span className="status-pill ineligible" style={{ fontSize: '0.7rem' }}>
-                              <ShieldAlert size={11} /> Dismissed
-                            </span>
-                          ) : member.is_on_probation ? (
-                            <span className="status-pill" style={{ backgroundColor: '#FEF3C7', color: '#92400E', fontSize: '0.7rem' }}>
-                              Probation ({member.probation_count})
-                            </span>
-                          ) : (
-                            <span className="status-pill eligible" style={{ fontSize: '0.7rem' }}>
-                              Good Standing
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Check-in Status Indicator */}
-                        <td style={{ textAlign: 'center', padding: '0.75rem 1.25rem' }}>
-                          {status === 'present' ? (
-                            <span className="status-pill eligible" style={{ fontSize: '0.7rem' }}>
-                              Present
-                            </span>
-                          ) : status === 'tardy' ? (
-                            <span className="status-pill" style={{ backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #FDE68A', fontSize: '0.7rem' }}>
-                              Tardy
-                            </span>
-                          ) : status === 'absent' ? (
-                            <span className="status-pill ineligible" style={{ fontSize: '0.7rem' }}>
-                              Absent
-                            </span>
-                          ) : status === 'excused' ? (
-                            <span className="status-pill" style={{ backgroundColor: '#EFF6FF', color: 'var(--color-navy)', fontSize: '0.7rem', border: '1px solid #BFDBFE' }}>
-                              Excused
-                            </span>
-                          ) : (
-                            <span className="status-pill" style={{ backgroundColor: '#F1F5F9', color: 'var(--color-text-muted)', fontSize: '0.7rem' }}>
-                              Pending
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Present Radio */}
-                        <td style={{ textAlign: 'center', padding: '0.75rem 1rem' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleStatusChange(member.id, 'present')}
-                            style={{
-                              padding: '0.35rem 0.75rem',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              border: status === 'present' ? '2px solid var(--color-sage)' : '1px solid var(--color-border)',
-                              backgroundColor: status === 'present' ? 'var(--color-sage-bg)' : '#FFFFFF',
-                              color: status === 'present' ? 'var(--color-sage-text)' : 'var(--color-text-muted)',
-                            }}
-                          >
-                            Present
-                          </button>
-                        </td>
-
-                        {/* Tardy Radio */}
-                        <td style={{ textAlign: 'center', padding: '0.75rem 1rem' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleStatusChange(member.id, 'tardy')}
-                            style={{
-                              padding: '0.35rem 0.75rem',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              border: status === 'tardy' ? '2px solid var(--color-gold)' : '1px solid var(--color-border)',
-                              backgroundColor: status === 'tardy' ? '#FEF3C7' : '#FFFFFF',
-                              color: status === 'tardy' ? '#B45309' : 'var(--color-text-muted)',
-                            }}
-                          >
-                            Tardy
-                          </button>
-                        </td>
-
-                        {/* Absent Radio */}
-                        <td style={{ textAlign: 'center', padding: '0.75rem 1rem' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleStatusChange(member.id, 'absent')}
-                            style={{
-                              padding: '0.35rem 0.75rem',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              border: status === 'absent' ? '2px solid var(--color-terracotta)' : '1px solid var(--color-border)',
-                              backgroundColor: status === 'absent' ? 'var(--color-terracotta-bg)' : '#FFFFFF',
-                              color: status === 'absent' ? 'var(--color-terracotta-text)' : 'var(--color-text-muted)',
-                            }}
-                          >
-                            Absent
-                          </button>
-                        </td>
-
-                        {/* Excused Radio */}
-                        <td style={{ textAlign: 'center', padding: '0.75rem 1rem' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleStatusChange(member.id, 'excused')}
-                            style={{
-                              padding: '0.35rem 0.75rem',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              border: status === 'excused' ? '2px solid var(--color-oxford)' : '1px solid var(--color-border)',
-                              backgroundColor: status === 'excused' ? '#EFF6FF' : '#FFFFFF',
-                              color: status === 'excused' ? 'var(--color-navy)' : 'var(--color-text-muted)',
-                            }}
-                          >
-                            Excused
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+            <button
+              type="button"
+              className="studio-btn-primary"
+              style={{ fontSize: '0.78rem', padding: '0.45rem 0.95rem' }}
+              disabled={saving}
+              onClick={handleSaveAttendance}
+            >
+              <Save size={13} /> {saving ? 'Saving...' : 'Commit Attendance'}
+            </button>
           </div>
         </div>
 
-      </div>
+        {saveSuccess && (
+          <div
+            style={{
+              padding: '0.75rem 1.4rem',
+              backgroundColor: 'var(--sig-emerald-bg)',
+              borderBottom: '1px solid var(--sig-emerald-border)',
+              color: 'var(--sig-emerald-text)',
+              fontSize: '0.82rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              fontWeight: 600,
+            }}
+          >
+            <CheckCircle2 size={14} /> Attendance committed successfully. Chapter probation triggers reconciled.
+          </div>
+        )}
 
+        {/* Roll-Call Matrix Table */}
+        <div style={{ overflowX: 'auto' }}>
+          <table className="studio-table">
+            <thead>
+              <tr>
+                <th>Inducted Member</th>
+                <th>Standing</th>
+                <th style={{ textAlign: 'center' }}>Status</th>
+                <th style={{ textAlign: 'center' }}>Quick Roll Call [P | T | A | E]</th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.length === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{ padding: '2rem' }}>
+                    <EmptyCanvas
+                      icon={<CalendarIcon size={24} />}
+                      title="No active members"
+                      description="No active members found on the chapter roll."
+                    />
+                  </td>
+                </tr>
+              ) : (
+                members.map((member) => {
+                  const status = attendanceMap[member.id];
+                  const quickActions: { key: AttendanceStatus; code: string; label: string; activeBg: string; activeColor: string; activeBorder: string }[] = [
+                    { key: 'present', code: 'P', label: 'Present', activeBg: 'var(--sig-emerald-bg)', activeColor: 'var(--sig-emerald-text)', activeBorder: 'var(--sig-emerald-border)' },
+                    { key: 'tardy', code: 'T', label: 'Tardy', activeBg: 'var(--sig-amber-bg)', activeColor: 'var(--sig-amber-text)', activeBorder: 'var(--sig-amber-border)' },
+                    { key: 'absent', code: 'A', label: 'Absent', activeBg: 'var(--sig-rose-bg)', activeColor: 'var(--sig-rose-text)', activeBorder: 'var(--sig-rose-border)' },
+                    { key: 'excused', code: 'E', label: 'Excused', activeBg: 'var(--accent-soft)', activeColor: 'var(--accent-text)', activeBorder: 'var(--accent-border)' },
+                  ];
+
+                  return (
+                    <tr key={member.id}>
+                      <td>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{member.full_name}</div>
+                        <div className="font-mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{member.email}</div>
+                      </td>
+
+                      <td>
+                        {member.is_restricted ? (
+                          <StatusPill tone="rose">
+                            <ShieldAlert size={11} /> Dismissed
+                          </StatusPill>
+                        ) : member.is_on_probation ? (
+                          <StatusPill tone="amber" dot>
+                            Probation ({member.probation_count})
+                          </StatusPill>
+                        ) : (
+                          <StatusPill tone="emerald" dot>
+                            Good Standing
+                          </StatusPill>
+                        )}
+                      </td>
+
+                      <td style={{ textAlign: 'center' }}>
+                        {status === 'present' ? (
+                          <StatusPill tone="emerald">Present</StatusPill>
+                        ) : status === 'tardy' ? (
+                          <StatusPill tone="amber">Tardy</StatusPill>
+                        ) : status === 'absent' ? (
+                          <StatusPill tone="rose">Absent</StatusPill>
+                        ) : status === 'excused' ? (
+                          <StatusPill tone="cobalt">Excused</StatusPill>
+                        ) : (
+                          <StatusPill tone="neutral">Pending</StatusPill>
+                        )}
+                      </td>
+
+                      <td style={{ textAlign: 'center' }}>
+                        <div className="studio-segmented" style={{ display: 'inline-flex', gap: '0.25rem' }}>
+                          {quickActions.map((opt) => {
+                            const isSelected = status === opt.key;
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => handleStatusChange(member.id, opt.key)}
+                                title={opt.label}
+                                style={{
+                                  padding: '0.32rem 0.62rem',
+                                  fontSize: '0.73rem',
+                                  fontWeight: 700,
+                                  borderRadius: '8px',
+                                  cursor: 'pointer',
+                                  border: '1px solid',
+                                  borderColor: isSelected ? opt.activeBorder : 'transparent',
+                                  backgroundColor: isSelected ? opt.activeBg : 'transparent',
+                                  color: isSelected ? opt.activeColor : 'var(--text-muted)',
+                                  transition: 'all 0.12s ease',
+                                }}
+                              >
+                                <span className="font-mono" style={{ marginRight: '3px' }}>{opt.code}</span>
+                                <span style={{ fontWeight: isSelected ? 700 : 500 }}>{opt.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 };

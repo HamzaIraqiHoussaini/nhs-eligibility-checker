@@ -4,6 +4,7 @@ import { useConfirm } from '../../context/ConfirmContext';
 import type { Semester, ProjectProposal } from '../../types/nhs';
 import { Plus, Check, Calendar, BarChart3, X, FolderArchive, ArrowRight, Award, AlertTriangle, ShieldAlert, ShieldCheck, CheckCircle2, RotateCw, Trash2 } from 'lucide-react';
 import { fetchManualParticipationLedger } from '../../lib/manualParticipationHelper';
+import { StatusPill, EmptyCanvas } from '../ui/StudioPrimitives';
 
 interface SemesterStats {
   projectsCompleted: number;
@@ -387,27 +388,33 @@ export const SemesterSettings: React.FC = () => {
   };
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem 0 3.5rem' }}>
-      
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem', paddingBottom: '2.5rem' }}>
+      {/* Top Action Control Strip (under Control Studio) */}
+      <div
+        className="studio-card"
+        style={{
+          padding: '1.15rem 1.35rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '1rem',
+        }}
+      >
         <div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--color-oxford)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>
-            Chapter Timeline Controls
+          <div className="studio-eyebrow" style={{ color: 'var(--accent-text)' }}>
+            Chapter Timeline &amp; Term Rollovers
           </div>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.4rem', color: 'var(--color-navy)', margin: 0 }}>
-            Academic Semester Manager
-          </h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.92rem', marginTop: '0.35rem' }}>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', margin: '0.25rem 0 0' }}>
             Configure academic boundaries, manage term rollovers, and review institutional records.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
           <button
             type="button"
-            className="btn-secondary"
-            style={{ fontSize: '0.82rem' }}
+            className="studio-btn-secondary"
+            style={{ fontSize: '0.8rem' }}
             disabled={purging}
             onClick={handlePurgeYearReceipts}
             title="Purge stored receipt images upon annual transition"
@@ -415,54 +422,90 @@ export const SemesterSettings: React.FC = () => {
             <FolderArchive size={14} /> {purging ? 'Purging Cloud...' : 'Annual Receipt Purge'}
           </button>
 
-          <button className="btn-primary" onClick={() => setShowModal(true)}>
-            <Plus size={16} /> Define New Semester
+          <button type="button" className="studio-btn-primary" onClick={() => setShowModal(true)}>
+            <Plus size={15} /> Define New Semester
           </button>
         </div>
       </div>
 
       {purgeSuccess && (
-        <div style={{ padding: '0.75rem 1rem', backgroundColor: 'var(--color-sage-bg)', border: '1px solid #A7F3D0', color: 'var(--color-sage-text)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
+        <div
+          className="studio-card"
+          style={{
+            padding: '0.85rem 1rem',
+            backgroundColor: 'var(--sig-emerald-bg)',
+            borderColor: 'var(--sig-emerald-border)',
+            color: 'var(--sig-emerald-text)',
+            fontSize: '0.84rem',
+            fontWeight: 600,
+          }}
+        >
           Cloud storage cleaned: All project receipts from the previous academic year have been purged.
         </div>
       )}
 
-      {/* Grid: Active Focus Card on Left + Historical Semesters on Right */}
-      <div style={{ display: 'grid', gridTemplateColumns: '360px 1fr', gap: '1.75rem', alignItems: 'start' }}>
-        
-        {/* Stitch Active Term Hero Focus Card */}
+      {/* Active Focus Card + Historical Semesters Grid */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gap: '1.4rem',
+          alignItems: 'start',
+        }}
+      >
+        {/* Active Term Hero Focus Card */}
         <div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.65rem' }}>
+          <div className="studio-label" style={{ marginBottom: '0.65rem' }}>
             Active Term Focus
           </div>
 
           {activeSemester ? (
-            <div className="sharp-card" style={{ padding: '1.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-                <span className="status-pill eligible" style={{ fontSize: '0.72rem' }}>
-                  <Check size={12} /> Active Semester Window
-                </span>
+            <div
+              className="studio-card"
+              style={{
+                padding: '1.55rem',
+                borderColor: 'var(--accent-border)',
+                boxShadow: 'var(--shadow-card)',
+              }}
+            >
+              <div style={{ marginBottom: '1rem' }}>
+                <StatusPill tone="emerald" dot>
+                  <Check size={11} /> Active Semester Window
+                </StatusPill>
               </div>
 
-              <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.8rem', color: 'var(--color-navy)', margin: '0 0 0.25rem' }}>
+              <h2 className="font-display" style={{ fontSize: '1.65rem', fontWeight: 700, letterSpacing: '-0.025em', color: 'var(--text-primary)', margin: '0 0 0.25rem' }}>
                 {activeSemester.name}
               </h2>
-              <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', fontFamily: 'monospace', marginBottom: '1.5rem' }}>
+              <div className="font-mono" style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
                 Academic Year {activeSemester.academic_year || 'Current'}
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', borderTop: '1px solid var(--color-border)', paddingTop: '1rem', marginBottom: '1.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                  <span style={{ color: 'var(--color-text-muted)' }}>Commencement:</span>
-                  <strong style={{ color: 'var(--color-navy)', fontFamily: 'monospace' }}>{activeSemester.start_date}</strong>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.65rem',
+                  borderTop: '1px solid var(--border-subtle)',
+                  paddingTop: '1rem',
+                  marginBottom: '1.35rem',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Commencement:</span>
+                  <strong className="font-mono tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                    {activeSemester.start_date}
+                  </strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                  <span style={{ color: 'var(--color-text-muted)' }}>Conclusion:</span>
-                  <strong style={{ color: 'var(--color-navy)', fontFamily: 'monospace' }}>{activeSemester.end_date}</strong>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Conclusion:</span>
+                  <strong className="font-mono tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                    {activeSemester.end_date}
+                  </strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                  <span style={{ color: 'var(--color-text-muted)' }}>Instruction Days:</span>
-                  <strong style={{ color: 'var(--color-oxford)', fontFamily: 'monospace' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Instruction Days:</span>
+                  <strong className="font-mono tabular-nums" style={{ color: 'var(--accent-text)' }}>
                     {calculateDays(activeSemester.start_date, activeSemester.end_date)} days
                   </strong>
                 </div>
@@ -470,8 +513,8 @@ export const SemesterSettings: React.FC = () => {
 
               <button
                 type="button"
-                className="btn-secondary"
-                style={{ width: '100%', justifyContent: 'space-between', fontSize: '0.85rem' }}
+                className="studio-btn-secondary"
+                style={{ width: '100%', justifyContent: 'space-between', fontSize: '0.84rem' }}
                 onClick={() => handleViewStats(activeSemester)}
               >
                 <span>View Term Analytics</span>
@@ -481,7 +524,7 @@ export const SemesterSettings: React.FC = () => {
               {pastSemesters.length > 0 && (
                 <button
                   type="button"
-                  className="btn-primary"
+                  className="studio-btn-primary"
                   style={{ width: '100%', marginTop: '0.65rem', justifyContent: 'space-between', fontSize: '0.82rem' }}
                   onClick={() => {
                     const nextSem = pastSemesters[0];
@@ -489,41 +532,41 @@ export const SemesterSettings: React.FC = () => {
                   }}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <RotateCw size={13} /> Conclude Term & Run Rollover
+                    <RotateCw size={13} /> Conclude Term &amp; Run Rollover
                   </span>
                   <ArrowRight size={14} />
                 </button>
               )}
             </div>
           ) : (
-            <div className="sharp-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              No active semester window selected.
+            <div className="studio-card">
+              <EmptyCanvas icon={<Calendar size={22} />} title="No active semester" description="Define or activate a semester window." />
             </div>
           )}
         </div>
 
         {/* Historical Semesters List */}
         <div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.65rem' }}>
+          <div className="studio-label" style={{ marginBottom: '0.65rem' }}>
             Historical Records ({pastSemesters.length})
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {loading ? (
-              <div className="sharp-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
+              <div className="studio-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
                 Loading chapter semesters...
               </div>
             ) : pastSemesters.length === 0 ? (
-              <div className="sharp-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-                No past semesters recorded.
+              <div className="studio-card">
+                <EmptyCanvas icon={<Calendar size={22} />} title="No past semesters" description="No past semesters recorded yet." />
               </div>
             ) : (
               pastSemesters.map((sem) => (
                 <div
                   key={sem.id}
-                  className="sharp-card"
+                  className="studio-card"
                   style={{
-                    padding: '1.25rem 1.5rem',
+                    padding: '1.15rem 1.35rem',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -532,43 +575,51 @@ export const SemesterSettings: React.FC = () => {
                   }}
                 >
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                      <h4 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', color: 'var(--color-navy)', margin: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.28rem', flexWrap: 'wrap' }}>
+                      <h4 className="font-display" style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                         {sem.name}
                       </h4>
-                      <span className="status-pill" style={{ backgroundColor: '#F1F5F9', color: 'var(--color-text-muted)', fontSize: '0.7rem' }}>
-                        Concluded
-                      </span>
+                      <StatusPill tone="neutral">Concluded</StatusPill>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <div
+                      className="font-mono tabular-nums"
+                      style={{
+                        fontSize: '0.76rem',
+                        color: 'var(--text-muted)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                        flexWrap: 'wrap',
+                      }}
+                    >
                       <Calendar size={12} />
-                      <span>{sem.start_date} → {sem.end_date}</span>
-                      <span>•</span>
+                      <span>{sem.start_date} &rarr; {sem.end_date}</span>
+                      <span>&bull;</span>
                       <span>{calculateDays(sem.start_date, sem.end_date)} days</span>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                     <button
                       type="button"
-                      className="btn-secondary"
-                      style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem' }}
+                      className="studio-btn-secondary"
+                      style={{ fontSize: '0.76rem', padding: '0.38rem 0.78rem' }}
                       onClick={() => handleViewStats(sem)}
                     >
                       <BarChart3 size={12} /> Stats
                     </button>
                     <button
                       type="button"
-                      className="btn-primary"
-                      style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem' }}
+                      className="studio-btn-primary"
+                      style={{ fontSize: '0.76rem', padding: '0.38rem 0.78rem' }}
                       onClick={() => handleSetActive(sem.id)}
                     >
                       Set Active
                     </button>
                     <button
                       type="button"
-                      className="btn-inspect"
-                      style={{ fontSize: '0.78rem', padding: '0.35rem 0.6rem', color: 'var(--color-terracotta)', borderColor: 'var(--color-terracotta)' }}
+                      className="studio-btn-danger"
+                      style={{ fontSize: '0.76rem', padding: '0.38rem 0.65rem' }}
                       onClick={() => handleDeleteSemester(sem)}
                       title="Delete concluded semester record"
                     >
@@ -580,55 +631,61 @@ export const SemesterSettings: React.FC = () => {
             )}
           </div>
         </div>
-
       </div>
 
-      {/* STITCH SPLIT MODAL: DEFINE NEW SEMESTER WITH LIVE PREVIEW TICKET */}
+      {/* SPLIT MODAL: DEFINE NEW SEMESTER WITH LIVE PREVIEW TICKET */}
       {showModal && (
-        <div className="drawer-backdrop" onClick={() => setShowModal(false)}>
+        <div className="studio-modal-backdrop" onClick={() => setShowModal(false)}>
           <div
-            className="sharp-card"
+            className="studio-modal"
             style={{
-              width: '100%',
               maxWidth: '820px',
-              margin: 'auto',
-              backgroundColor: 'var(--color-surface)',
-              padding: '0',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              padding: 0,
               position: 'relative',
-              overflow: 'hidden',
               display: 'grid',
-              gridTemplateColumns: '1fr 280px',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <button
+              type="button"
               onClick={() => setShowModal(false)}
-              style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', zIndex: 10 }}
+              className="studio-btn-ghost"
+              style={{
+                position: 'absolute',
+                top: '0.95rem',
+                right: '0.95rem',
+                padding: '0.35rem',
+                borderRadius: '9999px',
+                zIndex: 10,
+              }}
+              aria-label="Close modal"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
 
             {/* Modal Left: Configuration Form */}
-            <div style={{ padding: '2rem', borderRight: '1px solid var(--color-border)' }}>
-              <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.6rem', color: 'var(--color-navy)', margin: '0 0 0.25rem' }}>
+            <div style={{ padding: '1.75rem', borderRight: '1px solid var(--border-subtle)' }}>
+              <h2 className="font-display" style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.25rem' }}>
                 Define New Semester
               </h2>
-              <p style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', margin: '0 0 1.5rem' }}>
-                Select academic year and term definition. The title and duration are dynamically calculated.
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0 0 1.35rem' }}>
+                Select academic year and term definition. Title and duration calculate dynamically.
               </p>
 
-              <form onSubmit={handleCreateSemester} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                
-                {/* Academic Year Starting Year Input */}
+              <form onSubmit={handleCreateSemester} style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.35rem' }}>
+                  <label className="studio-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
                     Academic Year (Starting Year) *
                   </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: '0.75rem', alignItems: 'center' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '0.65rem', alignItems: 'center' }}>
                     <input
                       type="number"
                       min="1900"
                       required
+                      className="studio-input font-mono"
                       placeholder="e.g. 2026"
                       value={startYearInput}
                       onChange={(e) => {
@@ -645,48 +702,37 @@ export const SemesterSettings: React.FC = () => {
                           }
                         }
                       }}
-                      style={{
-                        width: '100%',
-                        padding: '0.6rem 0.85rem',
-                        border: '1px solid var(--color-border)',
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.95rem',
-                        fontWeight: 700,
-                        color: 'var(--color-navy)',
-                        backgroundColor: '#FFFFFF',
-                      }}
+                      style={{ fontSize: '0.92rem', fontWeight: 700 }}
                     />
-                    <div style={{ backgroundColor: '#F1F5F9', border: '1px solid var(--color-border)', padding: '0.55rem 0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
-                        Academic Year:
-                      </span>
-                      <strong style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', color: 'var(--color-oxford)' }}>
+                    <div
+                      className="studio-well"
+                      style={{
+                        padding: '0.58rem 0.85rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <span className="studio-label" style={{ fontSize: '0.64rem' }}>Academic Year:</span>
+                      <strong className="font-mono tabular-nums" style={{ fontSize: '0.92rem', color: 'var(--accent-text)' }}>
                         {computedAcademicYear || '—'}
                       </strong>
                     </div>
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginTop: '0.35rem' }}>
-                    Type the starting year (e.g. typing <strong>2026</strong> automatically sets <strong>2026-2027</strong>).
+                  <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+                    Type starting year (e.g. <strong>2026</strong> sets <strong>2026-2027</strong>).
                   </div>
                 </div>
 
-                {/* Term Definition Buttons: Semester 1 vs Semester 2 */}
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
+                  <label className="studio-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
                     Term Definition *
                   </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
                     <button
                       type="button"
-                      style={{
-                        padding: '0.65rem',
-                        fontWeight: 700,
-                        fontSize: '0.85rem',
-                        border: selectedSemNum === 1 ? '2px solid var(--color-navy)' : '1px solid var(--color-border)',
-                        backgroundColor: selectedSemNum === 1 ? 'var(--color-navy)' : 'var(--color-surface)',
-                        color: selectedSemNum === 1 ? '#FFFFFF' : 'var(--color-navy)',
-                        cursor: 'pointer',
-                      }}
+                      className={selectedSemNum === 1 ? 'studio-btn-primary' : 'studio-btn-secondary'}
+                      style={{ padding: '0.62rem', justifyContent: 'center' }}
                       onClick={() => {
                         setSelectedSemNum(1);
                         const yr = parseInt(startYearInput, 10);
@@ -701,15 +747,8 @@ export const SemesterSettings: React.FC = () => {
 
                     <button
                       type="button"
-                      style={{
-                        padding: '0.65rem',
-                        fontWeight: 700,
-                        fontSize: '0.85rem',
-                        border: selectedSemNum === 2 ? '2px solid var(--color-navy)' : '1px solid var(--color-border)',
-                        backgroundColor: selectedSemNum === 2 ? 'var(--color-navy)' : 'var(--color-surface)',
-                        color: selectedSemNum === 2 ? '#FFFFFF' : 'var(--color-navy)',
-                        cursor: 'pointer',
-                      }}
+                      className={selectedSemNum === 2 ? 'studio-btn-primary' : 'studio-btn-secondary'}
+                      style={{ padding: '0.62rem', justifyContent: 'center' }}
                       onClick={() => {
                         setSelectedSemNum(2);
                         const yr = parseInt(startYearInput, 10);
@@ -724,32 +763,14 @@ export const SemesterSettings: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Start & End Dates */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-                      Start Date *
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem', fontFamily: 'monospace' }}
-                    />
+                    <label className="studio-label" style={{ display: 'block', marginBottom: '0.28rem' }}>Start Date *</label>
+                    <input type="date" required className="studio-input font-mono" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
                   </div>
-
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-                      End Date *
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem', fontFamily: 'monospace' }}
-                    />
+                    <label className="studio-label" style={{ display: 'block', marginBottom: '0.28rem' }}>End Date *</label>
+                    <input type="date" required className="studio-input font-mono" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                   </div>
                 </div>
 
@@ -759,151 +780,189 @@ export const SemesterSettings: React.FC = () => {
                     id="modalIsActiveCheck"
                     checked={isActive}
                     onChange={(e) => setIsActive(e.target.checked)}
+                    style={{ accentColor: 'var(--accent)', width: '16px', height: '16px' }}
                   />
-                  <label htmlFor="modalIsActiveCheck" style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)' }}>
-                    Set as active semester (will conclude the currently active term)
+                  <label htmlFor="modalIsActiveCheck" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    Set as active semester (concludes the currently active term)
                   </label>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
-                  <button type="button" className="btn-secondary" onClick={() => setShowModal(false)}>
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn-primary">
-                    Commit Semester
-                  </button>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '0.35rem' }}>
+                  <button type="button" className="studio-btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
+                  <button type="submit" className="studio-btn-primary">Commit Semester</button>
                 </div>
               </form>
             </div>
 
-            {/* Modal Right: Stitch Live Preview Ticket */}
-            <div style={{ backgroundColor: '#F8FAFC', padding: '2rem 1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            {/* Modal Right: Live Preview Ticket */}
+            <div
+              style={{
+                backgroundColor: 'var(--bg-well)',
+                padding: '2rem 1.5rem',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '1.5rem',
+              }}
+            >
               <div>
-                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: '1rem' }}>
-                  Live Preview
+                <span className="studio-label" style={{ display: 'block', marginBottom: '0.9rem' }}>
+                  Live Preview Ticket
                 </span>
 
-                <div style={{ backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', padding: '1.25rem' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--color-oxford)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.25rem' }}>
+                <div
+                  className="studio-card"
+                  style={{
+                    padding: '1.25rem',
+                    borderColor: 'var(--accent-border)',
+                  }}
+                >
+                  <div className="studio-eyebrow" style={{ color: 'var(--accent-text)', marginBottom: '0.25rem' }}>
                     Pending Term
                   </div>
-                  <h4 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', color: 'var(--color-navy)', margin: '0 0 0.15rem' }}>
+                  <h4 className="font-display" style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.15rem' }}>
                     Semester {selectedSemNum}
                   </h4>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', fontFamily: 'monospace', marginBottom: '1rem' }}>
+                  <div className="font-mono" style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
                     {computedAcademicYear || startYearInput}
                   </div>
 
-                  <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.78rem' }}>
+                  <div
+                    style={{
+                      borderTop: '1px solid var(--border-subtle)',
+                      paddingTop: '0.75rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.45rem',
+                      fontSize: '0.78rem',
+                    }}
+                  >
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--color-text-muted)' }}>Start:</span>
-                      <strong style={{ fontFamily: 'monospace' }}>{startDate || '—'}</strong>
+                      <span style={{ color: 'var(--text-muted)' }}>Start:</span>
+                      <strong className="font-mono tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                        {startDate || '—'}
+                      </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--color-text-muted)' }}>End:</span>
-                      <strong style={{ fontFamily: 'monospace' }}>{endDate || '—'}</strong>
+                      <span style={{ color: 'var(--text-muted)' }}>End:</span>
+                      <strong className="font-mono tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                        {endDate || '—'}
+                      </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--color-text-muted)' }}>Duration:</span>
-                      <strong style={{ color: 'var(--color-oxford)', fontFamily: 'monospace' }}>{estDays} days</strong>
+                      <span style={{ color: 'var(--text-muted)' }}>Duration:</span>
+                      <strong className="font-mono tabular-nums" style={{ color: 'var(--accent-text)' }}>
+                        {estDays} days
+                      </strong>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textAlign: 'center' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center' }}>
                 CAS NHS Institutional Calendar
               </div>
             </div>
-
           </div>
         </div>
       )}
 
-      {/* SEMESTER STATS DRAWER */}
+      {/* SEMESTER STATS MODAL */}
       {selectedStatsSemester && (
-        <div className="drawer-backdrop" onClick={() => setSelectedStatsSemester(null)}>
+        <div className="studio-modal-backdrop" onClick={() => setSelectedStatsSemester(null)}>
           <div
-            className="sharp-card"
+            className="studio-modal"
             style={{
-              width: '100%',
-              maxWidth: '650px',
-              margin: 'auto',
-              backgroundColor: 'var(--color-surface)',
-              padding: '2rem',
-              position: 'relative',
+              maxWidth: '660px',
               maxHeight: '90vh',
               overflowY: 'auto',
+              position: 'relative',
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <button
+              type="button"
               onClick={() => setSelectedStatsSemester(null)}
-              style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}
+              className="studio-btn-ghost"
+              style={{ position: 'absolute', top: '1rem', right: '1rem', padding: '0.35rem', borderRadius: '9999px' }}
+              aria-label="Close report"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-oxford)', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.25rem' }}>
-              <BarChart3 size={14} /> Semester Analytics & Report
+            <div className="studio-eyebrow" style={{ color: 'var(--accent-text)', display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.3rem' }}>
+              <BarChart3 size={14} /> Semester Analytics &amp; Report
             </div>
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.8rem', color: 'var(--color-navy)', margin: '0 0 0.25rem' }}>
+            <h2 className="font-display" style={{ fontSize: '1.65rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.25rem' }}>
               {selectedStatsSemester.name}
             </h2>
-            <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', margin: '0 0 1.5rem' }}>
-              Window: {selectedStatsSemester.start_date} to {selectedStatsSemester.end_date} ({calculateDays(selectedStatsSemester.start_date, selectedStatsSemester.end_date)} instructional days)
+            <p className="font-mono tabular-nums" style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 1.4rem' }}>
+              Window: {selectedStatsSemester.start_date} to {selectedStatsSemester.end_date} (
+              {calculateDays(selectedStatsSemester.start_date, selectedStatsSemester.end_date)} instructional days)
             </p>
 
             {statsLoading ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
+              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
                 Calculating semester metrics...
               </div>
             ) : semesterStats ? (
               <div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
-                  <div className="kpi-card" style={{ padding: '1rem' }}>
-                    <div className="kpi-label">Projects Completed</div>
-                    <div className="kpi-value" style={{ fontSize: '1.8rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.85rem', marginBottom: '1.5rem' }}>
+                  <div className="studio-well" style={{ padding: '1rem' }}>
+                    <div className="studio-label">Projects Completed</div>
+                    <div className="font-display tabular-nums" style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
                       {semesterStats.projectsCompleted}
                     </div>
-                    <div className="kpi-subtext">of {semesterStats.totalProjects} proposed</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>of {semesterStats.totalProjects} proposed</div>
                   </div>
 
-                  <div className="kpi-card" style={{ padding: '1rem' }}>
-                    <div className="kpi-label">Volunteers Mobilized</div>
-                    <div className="kpi-value" style={{ fontSize: '1.8rem', color: 'var(--color-oxford)' }}>
+                  <div className="studio-well" style={{ padding: '1rem' }}>
+                    <div className="studio-label">Volunteers Mobilized</div>
+                    <div className="font-display tabular-nums" style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--accent-text)', marginTop: '0.2rem' }}>
                       {semesterStats.totalVolunteers}
                     </div>
-                    <div className="kpi-subtext">Student service roles</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Student service roles</div>
                   </div>
 
-                  <div className="kpi-card" style={{ padding: '1rem' }}>
-                    <div className="kpi-label">Reimbursed Costs</div>
-                    <div className="kpi-value" style={{ fontSize: '1.4rem', color: 'var(--color-navy)' }}>
+                  <div className="studio-well" style={{ padding: '1rem' }}>
+                    <div className="studio-label">Reimbursed Costs</div>
+                    <div className="font-mono tabular-nums" style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.35rem' }}>
                       {semesterStats.totalReimbursed.toLocaleString()} DHS
                     </div>
-                    <div className="kpi-subtext">Chapter funds allocated</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Chapter funds allocated</div>
                   </div>
                 </div>
 
-                <div className="drawer-section-title" style={{ marginBottom: '0.75rem' }}>
+                <div className="studio-label" style={{ marginBottom: '0.75rem' }}>
                   Semester Projects Breakdown ({semesterStats.proposals.length})
                 </div>
                 {semesterStats.proposals.length === 0 ? (
-                  <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', padding: '1rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)' }}>
+                  <div className="studio-well" style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '1rem' }}>
                     No project applications logged for this semester.
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                     {semesterStats.proposals.map((p) => (
-                      <div key={p.id} style={{ padding: '0.75rem 1rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div
+                        key={p.id}
+                        className="studio-well"
+                        style={{
+                          padding: '0.8rem 1rem',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '0.75rem',
+                        }}
+                      >
                         <div>
-                          <div style={{ fontWeight: 600, color: 'var(--color-navy)', fontSize: '0.88rem' }}>{p.project_title}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Led by: {p.leaders} • Date: {p.event_date}</div>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.88rem' }}>{p.project_title}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                            Led by: {p.leaders} &bull; Date: {p.event_date}
+                          </div>
                         </div>
-                        <span className="status-pill" style={{ textTransform: 'capitalize', fontSize: '0.72rem' }}>
+                        <StatusPill tone="cobalt" style={{ textTransform: 'capitalize' }}>
                           {p.status.replace('_', ' ')}
-                        </span>
+                        </StatusPill>
                       </div>
                     ))}
                   </div>
@@ -911,8 +970,8 @@ export const SemesterSettings: React.FC = () => {
               </div>
             ) : null}
 
-            <div style={{ marginTop: '1.75rem', textAlign: 'right' }}>
-              <button className="btn-secondary" onClick={() => setSelectedStatsSemester(null)}>
+            <div style={{ marginTop: '1.5rem', textAlign: 'right' }}>
+              <button type="button" className="studio-btn-secondary" onClick={() => setSelectedStatsSemester(null)}>
                 Close Report
               </button>
             </div>
@@ -922,160 +981,169 @@ export const SemesterSettings: React.FC = () => {
 
       {/* Semester Transition & Rollover Audit Modal */}
       {transitionModalOpen && transitionConcludingSem && transitionTargetSem && (
-        <div className="drawer-backdrop" onClick={() => !executingTransition && setTransitionModalOpen(false)}>
+        <div className="studio-modal-backdrop" onClick={() => !executingTransition && setTransitionModalOpen(false)}>
           <div
-            className="sharp-card"
-            style={{ width: '100%', maxWidth: '780px', margin: 'auto', backgroundColor: '#FFFFFF', padding: '2rem', maxHeight: '90vh', overflowY: 'auto' }}
+            className="studio-modal"
+            style={{
+              maxWidth: '790px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+            }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', gap: '1rem' }}>
               <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--color-gold-text)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.2rem' }}>
+                <div className="studio-eyebrow" style={{ color: 'var(--accent-text)', marginBottom: '0.2rem' }}>
                   Chapter Rules Enforcement
                 </div>
-                <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.6rem', color: 'var(--color-navy)', margin: 0 }}>
-                  Semester Rollover & Transition Audit
+                <h3 className="font-display" style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                  Semester Rollover &amp; Transition Audit
                 </h3>
-                <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-                  Conclude <strong>{transitionConcludingSem.name}</strong> → Activate <strong>{transitionTargetSem.name}</strong>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                  Conclude <strong>{transitionConcludingSem.name}</strong> &rarr; Activate{' '}
+                  <strong>{transitionTargetSem.name}</strong>
                 </div>
               </div>
               <button
                 type="button"
-                className="drawer-close-btn"
                 onClick={() => !executingTransition && setTransitionModalOpen(false)}
                 disabled={executingTransition}
+                className="studio-btn-ghost"
+                style={{ padding: '0.35rem', borderRadius: '9999px' }}
+                aria-label="Close rollover modal"
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 
-            {/* Rules Explanation Card */}
-            <div style={{ backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', padding: '1.15rem', marginBottom: '1.5rem', fontSize: '0.82rem', lineHeight: '1.6' }}>
-              <div style={{ fontWeight: 700, color: 'var(--color-navy)', marginBottom: '0.4rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <ShieldAlert size={15} color="var(--color-oxford)" /> Automated Chapter Rules:
+            <div className="studio-well" style={{ padding: '1.1rem 1.25rem', marginBottom: '1.35rem', fontSize: '0.82rem', lineHeight: 1.6, color: 'var(--text-secondary)' }}>
+              <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.4rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <ShieldAlert size={15} color="var(--accent)" /> Automated Chapter Rules:
               </div>
               <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                 <li>
                   <strong>Participation Quotas:</strong> Active members must lead at least 1 project and complete at least 2 confirmed volunteer activities per semester. Any deficit places the student on <strong>Probation</strong> (or <strong>Dismissal</strong> if already on prior probation).
                 </li>
                 <li>
-                  <strong>Grade 12 Senior Graduation:</strong> When Semester 1 concludes for 12th graders, they officially <strong>graduate from active NHS duties</strong> and are recognized as <strong>"graduate"</strong>.
+                  <strong>Grade 12 Senior Graduation:</strong> When Semester 1 concludes for 12th graders, they officially <strong>graduate from active NHS duties</strong> and are recognized as <strong>&ldquo;graduate&rdquo;</strong>.
                 </li>
                 <li>
-                  <strong>Annual Grade Progression:</strong> Upon transitioning to a new academic year, all active members advance one grade level (e.g. 10th → 11th grade). Graduated alumni remain archived and unaffected.
+                  <strong>Annual Grade Progression:</strong> Upon transitioning to a new academic year, all active members advance one grade level (e.g. 10th &rarr; 11th grade). Graduated alumni remain archived and unaffected.
                 </li>
               </ul>
             </div>
 
-            {/* Preview Content */}
             {transitionPreviewLoading ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
+              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
                 Analyzing member participation and graduation eligibility...
               </div>
             ) : transitionPreviewData?.members ? (
               <div>
                 {transitionPreviewData.is_annual_rollover && (
-                  <div style={{ backgroundColor: '#EDE9FE', border: '1px solid #DDD6FE', padding: '0.75rem 1rem', marginBottom: '1rem', fontSize: '0.8rem', color: '#5B21B6', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Award size={16} color="#6D28D9" />
-                    <span><strong>Annual Academic Year Rollover:</strong> Continuing members will advance to the next grade level (10th → 11th, 11th → 12th). Graduated alumni are archived and unaffected.</span>
+                  <div
+                    className="studio-card"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      borderColor: 'var(--accent-border)',
+                      padding: '0.8rem 1rem',
+                      marginBottom: '1rem',
+                      fontSize: '0.8rem',
+                      color: 'var(--accent-text)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                    }}
+                  >
+                    <Award size={16} color="var(--accent-text)" />
+                    <span>
+                      <strong>Annual Academic Year Rollover:</strong> Continuing members advance to the next grade level (10th &rarr; 11th, 11th &rarr; 12th). Graduated alumni remain archived and unaffected.
+                    </span>
                   </div>
                 )}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                  <div className="kpi-card" style={{ padding: '0.85rem' }}>
-                    <div className="kpi-label">Met Quotas / Exempt</div>
-                    <div className="kpi-value" style={{ fontSize: '1.4rem', color: 'var(--color-sage-text)' }}>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                  <div className="studio-well" style={{ padding: '0.85rem' }}>
+                    <div className="studio-label">Met Quotas / Exempt</div>
+                    <div className="font-display tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--sig-emerald-text)', marginTop: '0.2rem' }}>
                       {transitionPreviewData.members.filter((m: any) => m.action_type === 'pass' || m.action_type === 'graduate' || m.action_type === 'exempt').length}
                     </div>
                   </div>
-                  <div className="kpi-card" style={{ padding: '0.85rem' }}>
-                    <div className="kpi-label">Quota Deficits (Probation)</div>
-                    <div className="kpi-value" style={{ fontSize: '1.4rem', color: '#B45309' }}>
+                  <div className="studio-well" style={{ padding: '0.85rem' }}>
+                    <div className="studio-label">Quota Deficits (Probation)</div>
+                    <div className="font-display tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--sig-amber-text)', marginTop: '0.2rem' }}>
                       {transitionPreviewData.members.filter((m: any) => m.action_type === 'probation').length}
                     </div>
                   </div>
-                  <div className="kpi-card" style={{ padding: '0.85rem' }}>
-                    <div className="kpi-label">Dismissals (2nd Prob)</div>
-                    <div className="kpi-value" style={{ fontSize: '1.4rem', color: 'var(--color-terracotta)' }}>
+                  <div className="studio-well" style={{ padding: '0.85rem' }}>
+                    <div className="studio-label">Dismissals (2nd Prob)</div>
+                    <div className="font-display tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--sig-rose-text)', marginTop: '0.2rem' }}>
                       {transitionPreviewData.members.filter((m: any) => m.action_type === 'dismissal').length}
                     </div>
                   </div>
-                  <div className="kpi-card" style={{ padding: '0.85rem' }}>
-                    <div className="kpi-label">Graduating Seniors</div>
-                    <div className="kpi-value" style={{ fontSize: '1.4rem', color: '#6D28D9' }}>
+                  <div className="studio-well" style={{ padding: '0.85rem' }}>
+                    <div className="studio-label">Graduating Seniors</div>
+                    <div className="font-display tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--accent-text)', marginTop: '0.2rem' }}>
                       {transitionPreviewData.members.filter((m: any) => m.action_type === 'graduate' || m.action_type === 'graduate_with_probation' || m.action_type === 'graduate_past_leadership').length}
                     </div>
                   </div>
                 </div>
 
-                <div style={{ border: '1px solid var(--color-border)', maxHeight: '280px', overflowY: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                <div className="studio-card" style={{ padding: 0, maxHeight: '280px', overflowY: 'auto' }}>
+                  <table className="studio-table" style={{ fontSize: '0.8rem' }}>
                     <thead>
-                      <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid var(--color-border)', textAlign: 'left' }}>
-                        <th style={{ padding: '0.65rem 0.85rem' }}>Member</th>
-                        <th style={{ padding: '0.65rem 0.85rem' }}>Grade</th>
-                        <th style={{ padding: '0.65rem 0.85rem' }}>Concluded Term Quotas</th>
-                        <th style={{ padding: '0.65rem 0.85rem', textAlign: 'right' }}>Automated Outcome</th>
+                      <tr>
+                        <th>Member</th>
+                        <th>Grade</th>
+                        <th>Concluded Term Quotas</th>
+                        <th style={{ textAlign: 'right' }}>Automated Outcome</th>
                       </tr>
                     </thead>
                     <tbody>
                       {transitionPreviewData.members.length === 0 ? (
                         <tr>
-                          <td colSpan={4} style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
+                          <td colSpan={4} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
                             No active members found to audit.
                           </td>
                         </tr>
                       ) : (
                         transitionPreviewData.members.map((m: any) => (
-                          <tr key={m.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                            <td style={{ padding: '0.65rem 0.85rem' }}>
-                              <div style={{ fontWeight: 600, color: 'var(--color-navy)' }}>{m.full_name}</div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>{m.email}</div>
+                          <tr key={m.id}>
+                            <td>
+                              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{m.full_name}</div>
+                              <div className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{m.email}</div>
                             </td>
-                            <td style={{ padding: '0.65rem 0.85rem' }}>
+                            <td>
                               {m.role === 'supervisor' || m.role === 'past_supervisor' || !m.grade_level ? (
-                                <span style={{ color: 'var(--color-oxford)', fontWeight: 600 }}>Faculty Advisor</span>
+                                <span style={{ color: 'var(--accent-text)', fontWeight: 600 }}>Faculty Advisor</span>
                               ) : (
                                 <>
                                   Grade {m.grade_level}
                                   {transitionPreviewData.is_annual_rollover && m.target_grade_level && m.target_grade_level !== m.grade_level && (
-                                    <span style={{ marginLeft: '6px', fontSize: '0.75rem', color: 'var(--color-sage-text)', fontWeight: 700 }}>
-                                      → Gr {m.target_grade_level}
+                                    <span style={{ marginLeft: '6px', fontSize: '0.75rem', color: 'var(--sig-emerald-text)', fontWeight: 700 }}>
+                                      &rarr; Gr {m.target_grade_level}
                                     </span>
                                   )}
                                 </>
                               )}
                             </td>
-                            <td style={{ padding: '0.65rem 0.85rem' }}>
+                            <td className="font-mono" style={{ color: 'var(--text-secondary)' }}>
                               {m.action_type === 'exempt'
                                 ? 'Exempt (Leadership)'
                                 : `${m.led_count} / 1 Led • ${m.vol_count} / 2 Vol`}
                             </td>
-                            <td style={{ padding: '0.65rem 0.85rem', textAlign: 'right' }}>
+                            <td style={{ textAlign: 'right' }}>
                               {m.action_type === 'graduate_past_leadership' ? (
-                                <span className="status-pill eligible" style={{ backgroundColor: '#EDE9FE', color: '#6D28D9', border: '1px solid #DDD6FE', fontSize: '0.72rem' }}>
-                                  <Award size={11} /> Past Leadership
-                                </span>
+                                <StatusPill tone="cobalt"><Award size={10} /> Past Leadership</StatusPill>
                               ) : m.action_type === 'exempt' ? (
-                                <span className="status-pill" style={{ backgroundColor: '#EFF6FF', color: 'var(--color-oxford)', border: '1px solid #BFDBFE', fontSize: '0.72rem' }}>
-                                  <ShieldCheck size={11} /> Leadership (Exempt)
-                                </span>
+                                <StatusPill tone="cobalt"><ShieldCheck size={10} /> Leadership (Exempt)</StatusPill>
                               ) : m.action_type === 'graduate' || m.action_type === 'graduate_with_probation' ? (
-                                <span className="status-pill eligible" style={{ backgroundColor: '#EDE9FE', color: '#6D28D9', border: '1px solid #DDD6FE', fontSize: '0.72rem' }}>
-                                  <Award size={11} /> Senior Graduate
-                                </span>
+                                <StatusPill tone="cobalt"><Award size={10} /> Senior Graduate</StatusPill>
                               ) : m.action_type === 'pass' ? (
-                                <span className="status-pill eligible" style={{ fontSize: '0.72rem' }}>
-                                  <CheckCircle2 size={11} /> Met Quota
-                                </span>
+                                <StatusPill tone="emerald"><CheckCircle2 size={10} /> Met Quota</StatusPill>
                               ) : m.action_type === 'dismissal' ? (
-                                <span className="status-pill ineligible" style={{ fontSize: '0.72rem' }}>
-                                  <ShieldAlert size={11} /> Dismissal
-                                </span>
+                                <StatusPill tone="rose"><ShieldAlert size={10} /> Dismissal</StatusPill>
                               ) : (
-                                <span className="status-pill" style={{ backgroundColor: '#FEF3C7', color: '#92400E', fontSize: '0.72rem' }}>
-                                  <AlertTriangle size={11} /> Probation
-                                </span>
+                                <StatusPill tone="amber"><AlertTriangle size={10} /> Probation</StatusPill>
                               )}
                             </td>
                           </tr>
@@ -1087,11 +1155,11 @@ export const SemesterSettings: React.FC = () => {
               </div>
             ) : null}
 
-            <div style={{ marginTop: '1.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
               <button
                 type="button"
-                className="btn-secondary"
-                style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}
+                className="studio-btn-secondary"
+                style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}
                 disabled={executingTransition}
                 onClick={handleDirectSwitchWithoutRollover}
                 title="Only switches active semester flag without auditing member standings"
@@ -1099,10 +1167,10 @@ export const SemesterSettings: React.FC = () => {
                 Switch Term Only (Skip Audit)
               </button>
 
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', gap: '0.55rem' }}>
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="studio-btn-secondary"
                   style={{ fontSize: '0.82rem' }}
                   disabled={executingTransition}
                   onClick={() => setTransitionModalOpen(false)}
@@ -1111,8 +1179,8 @@ export const SemesterSettings: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  className="btn-primary"
-                  style={{ fontSize: '0.82rem', padding: '0.45rem 1rem' }}
+                  className="studio-btn-primary"
+                  style={{ fontSize: '0.82rem', padding: '0.48rem 1.05rem' }}
                   disabled={executingTransition || transitionPreviewLoading}
                   onClick={handleExecuteTransition}
                 >
@@ -1123,7 +1191,6 @@ export const SemesterSettings: React.FC = () => {
           </div>
         </div>
       )}
-
     </div>
   );
 };

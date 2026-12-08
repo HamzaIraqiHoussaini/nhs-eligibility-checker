@@ -12,6 +12,7 @@ import {
 import type { BatchResult, StudentResult } from './parser';
 import { CandidateDrawer } from './CandidateDrawer';
 import { useDebounce } from './hooks/useDebounce';
+import { MetricRing, SegmentedControl, StatusPill, StudioHeader } from './components/ui/StudioPrimitives';
 
 interface ExecutiveDashboardProps {
   result: BatchResult;
@@ -28,26 +29,20 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ result, 
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [selectedCandidate, setSelectedCandidate] = useState<StudentResult | null>(null);
 
-  // Quick stats
   const eligibleCount = result.eligibleStudents.length;
   const ineligibleCount = result.ineligibleStudents.length;
   const totalCount = result.totalStudents;
-  const passRate = totalCount > 0 ? ((eligibleCount / totalCount) * 100).toFixed(1) : '0';
+  const passRate = totalCount > 0 ? Math.round((eligibleCount / totalCount) * 100) : 0;
 
-  // Filter and Sort Candidates
   const filteredCandidates = useMemo(() => {
-    return result.students.filter(student => {
-      // Search query
+    return result.students.filter((student) => {
       if (debouncedSearchQuery.trim()) {
         const query = debouncedSearchQuery.toLowerCase();
         if (!student.studentName.toLowerCase().includes(query)) return false;
       }
-      // Status filter
       if (statusFilter === 'eligible' && !student.isEligible) return false;
       if (statusFilter === 'ineligible' && student.isEligible) return false;
-      // Grade filter
       if (gradeFilter !== 'all' && student.gradeLevel.toString() !== gradeFilter) return false;
-
       return true;
     });
   }, [result.students, debouncedSearchQuery, statusFilter, gradeFilter]);
@@ -73,7 +68,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ result, 
   };
 
   const copyEligibleNames = () => {
-    const names = result.eligibleStudents.map(s => s.studentName).join('\n');
+    const names = result.eligibleStudents.map((s) => s.studentName).join('\n');
     navigator.clipboard.writeText(names).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
@@ -81,13 +76,22 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ result, 
   };
 
   const downloadCSV = () => {
-    const headers = ['Candidate Name', 'Grade Level', 'Calculated GPA', 'Conduct AE/BE Flag', 'Grades <= 3 Flag', 'NHS Status', 'Course Grades', 'Disqualification Reasons'];
-    const rows = result.students.map(s => [
+    const headers = [
+      'Candidate Name',
+      'Grade Level',
+      'Calculated GPA',
+      'Conduct AE/BE Flag',
+      'Grades <= 3 Flag',
+      'NHS Status',
+      'Course Grades',
+      'Disqualification Reasons',
+    ];
+    const rows = result.students.map((s) => [
       s.studentName,
       s.gradeLevel > 0 ? `Grade ${s.gradeLevel}` : 'Not Specified',
       s.average.toFixed(2),
       s.hasAEorBE ? 'Flagged (AE/BE)' : 'Clean (EE/ME)',
-      s.has3OrLower ? 'Flagged (≤3)' : 'Pass (All ≥ 4)',
+      s.has3OrLower ? 'Flagged (<=3)' : 'Pass (All >= 4)',
       s.isEligible ? 'Eligible' : 'Ineligible',
       s.grades.join('; '),
       s.failReasons.join('; '),
@@ -95,14 +99,11 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ result, 
 
     const sanitizeCSVCell = (val: unknown): string => {
       const str = (val ?? '').toString();
-      // Neutralize CSV Formula Injection (CWE-1236): prefix leading formula trigger characters
       const safeStr = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
       return `"${safeStr.replace(/"/g, '""')}"`;
     };
 
-    const csvContent = [headers, ...rows]
-      .map(row => row.map(sanitizeCSVCell).join(','))
-      .join('\n');
+    const csvContent = [headers, ...rows].map((row) => row.map(sanitizeCSVCell).join(',')).join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -112,260 +113,227 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ result, 
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="academic-canvas-bg" style={{ minHeight: 'calc(100vh - 64px)', padding: '2rem' }}>
-      <div style={{ maxWidth: '1240px', margin: '0 auto' }}>
-        
-        {/* Page Title & Status Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+    <div className="studio-enter">
+      <StudioHeader
+        eyebrow={`Semester ${result.semester} Cohort Audit · ${result.semester === 1 ? 'Grade 10+ Track' : 'Grade 9+ Track'}`}
+        title="Batch Academic Eligibility Screener"
+        subtitle="Audit extracted report cards against CAS NHS GPA, subject floor, and conduct requirements."
+        actions={
+          <>
+            <button type="button" className="studio-btn-secondary" onClick={onReset}>
+              <RotateCcw size={14} /> New Upload
+            </button>
+            <button type="button" className="studio-btn-secondary" onClick={copyEligibleNames}>
+              {copied ? <Check size={14} style={{ color: 'var(--sig-emerald-text)' }} /> : <Copy size={14} />}
+              {copied ? 'Copied' : `Copy Eligible (${eligibleCount})`}
+            </button>
+            <button type="button" className="studio-btn-primary" onClick={downloadCSV}>
+              <Download size={14} /> Export CSV
+            </button>
+          </>
+        }
+      />
+
+      {/* Bento Telemetry Summary Row */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: '1rem',
+          marginBottom: '1.25rem',
+        }}
+      >
+        <div className="studio-card" style={{ padding: '1.15rem 1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <MetricRing
+            percent={passRate}
+            size={68}
+            strokeWidth={7}
+            color="var(--sig-emerald)"
+            centerLabel={`${passRate}%`}
+          />
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem' }}>
-              <span className="hero-chapter-tag" style={{ margin: 0, padding: '0.2rem 0.6rem', fontSize: '0.68rem' }}>
-                Semester {result.semester} Audit Cycle
-              </span>
-              <span style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                Rule: {result.semester === 1 ? 'Grade 10+ Candidates Evaluated' : 'Grade 9+ Candidates Evaluated'}
-              </span>
-            </div>
-            <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.4rem', fontWeight: 600, color: 'var(--color-navy)', letterSpacing: '-0.02em' }}>
-              Executive Audit Roster
-            </h1>
-            <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.92rem' }}>
-              Comprehensive evaluation of candidate records against National Honor Society constitutional standards.
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <button className="btn-secondary" onClick={onReset} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-              <RotateCcw size={15} />
-              <span>Upload Another Document</span>
-            </button>
-            <button className="btn-secondary" onClick={copyEligibleNames}>
-              {copied ? <Check size={16} color="var(--color-sage)" /> : <Copy size={16} />}
-              {copied ? 'Names Copied to Clipboard' : `Copy Eligible Names (${eligibleCount})`}
-            </button>
-            <button className="btn-primary" onClick={downloadCSV}>
-              <Download size={16} />
-              Export Full Audit CSV
-            </button>
-          </div>
-        </div>
-
-        {/* Executive KPI Summary Cards */}
-        <div className="kpi-grid">
-          <div className="kpi-card">
-            <div className="kpi-label">Candidates Audited</div>
-            <div className="kpi-value">{totalCount}</div>
-            <div className="kpi-subtext">Total student profiles processed</div>
-          </div>
-
-          <div className="kpi-card eligible highlight">
-            <div className="kpi-label" style={{ color: 'var(--color-gold-text)' }}>
-              Eligible for Induction
-            </div>
-            <div className="kpi-value" style={{ color: 'var(--color-sage)' }}>
-              {eligibleCount}
-            </div>
-            <div className="kpi-subtext">
-              {passRate}% qualifying rate across cohort
-            </div>
-          </div>
-
-          <div className="kpi-card ineligible">
-            <div className="kpi-label">Disqualified Candidates</div>
-            <div className="kpi-value" style={{ color: 'var(--color-terracotta)' }}>
-              {ineligibleCount}
-            </div>
-            <div className="kpi-subtext">
-              Did not meet GPA, conduct, or grade criteria
-            </div>
-          </div>
-
-          <div className="kpi-card">
-            <div className="kpi-label">Audit Criteria Active</div>
-            <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem', fontWeight: 600, color: 'var(--color-navy)', marginTop: '0.2rem' }}>
-              GPA ≥ 5.80 • No ≤ 3
-            </div>
-            <div className="kpi-subtext">
-              Clean EE/ME conduct required
+            <div className="studio-label">Cohort Pass Rate</div>
+            <div className="font-display tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
+              {eligibleCount} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>of {totalCount}</span>
             </div>
           </div>
         </div>
 
-        {/* Filter and Search Bar */}
-        <div className="table-toolbar">
-          <div className="filter-group">
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', marginRight: '0.25rem' }}>
-              Filter:
-            </span>
-            <button
-              className={`filter-chip ${statusFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setStatusFilter('all')}
-            >
-              All Cohort ({totalCount})
-            </button>
-            <button
-              className={`filter-chip ${statusFilter === 'eligible' ? 'active' : ''}`}
-              onClick={() => setStatusFilter('eligible')}
-            >
-              Eligible Only ({eligibleCount})
-            </button>
-            <button
-              className={`filter-chip ${statusFilter === 'ineligible' ? 'active' : ''}`}
-              onClick={() => setStatusFilter('ineligible')}
-            >
-              Ineligible ({ineligibleCount})
-            </button>
-
-            <span style={{ margin: '0 0.5rem', color: 'var(--color-border)' }}>|</span>
-
-            <button
-              className={`filter-chip ${gradeFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setGradeFilter('all')}
-            >
-              All Grades
-            </button>
-            <button
-              className={`filter-chip ${gradeFilter === '10' ? 'active' : ''}`}
-              onClick={() => setGradeFilter('10')}
-            >
-              Grade 10
-            </button>
-            <button
-              className={`filter-chip ${gradeFilter === '11' ? 'active' : ''}`}
-              onClick={() => setGradeFilter('11')}
-            >
-              Grade 11
-            </button>
-            <button
-              className={`filter-chip ${gradeFilter === '12' ? 'active' : ''}`}
-              onClick={() => setGradeFilter('12')}
-            >
-              Grade 12
-            </button>
-            <button
-              className={`filter-chip ${gradeFilter === '9' ? 'active' : ''}`}
-              onClick={() => setGradeFilter('9')}
-            >
-              Grade 9
-            </button>
+        <div className="studio-card" style={{ padding: '1.15rem 1.25rem' }}>
+          <div className="studio-label">Disqualified</div>
+          <div className="font-display tabular-nums" style={{ fontSize: '1.85rem', fontWeight: 700, color: 'var(--sig-rose-text)', marginTop: 4 }}>
+            {ineligibleCount}
           </div>
-
-          <div className="search-input-wrapper">
-            <Search size={16} />
-            <input
-              type="text"
-              className="search-input"
-              placeholder="Search candidate name..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>GPA, ≤ 3 floor, or conduct flag</div>
         </div>
 
-        {/* High-Density Roster Table */}
-        <div className="roster-table-wrapper">
-          <table className="roster-table">
+        <div className="studio-card" style={{ padding: '1.15rem 1.25rem' }}>
+          <div className="studio-label">Active Criteria</div>
+          <div className="font-mono tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700, color: 'var(--accent-text)', marginTop: 6 }}>
+            5.80 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>(5.60 4-HL)</span>
+          </div>
+          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>All grades ≥ 4 · Clean EE/ME</div>
+        </div>
+      </div>
+
+      {/* Filter & Search Bar */}
+      <div
+        className="studio-card"
+        style={{
+          padding: '0.9rem 1rem',
+          marginBottom: '1rem',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.85rem',
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem' }}>
+          <SegmentedControl
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={[
+              { value: 'all', label: 'All', count: totalCount },
+              { value: 'eligible', label: 'Eligible', count: eligibleCount },
+              { value: 'ineligible', label: 'Ineligible', count: ineligibleCount },
+            ]}
+          />
+          <SegmentedControl
+            value={gradeFilter}
+            onChange={setGradeFilter}
+            options={[
+              { value: 'all', label: 'All Grades' },
+              { value: '10', label: 'Gr 10' },
+              { value: '11', label: 'Gr 11' },
+              { value: '12', label: 'Gr 12' },
+              { value: '9', label: 'Gr 9' },
+            ]}
+          />
+        </div>
+
+        <div style={{ position: 'relative', minWidth: '240px', flex: '0 1 280px' }}>
+          <Search
+            size={15}
+            style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+          />
+          <input
+            type="text"
+            className="studio-input"
+            placeholder="Search candidate..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{ paddingLeft: '2.35rem', paddingTop: '0.45rem', paddingBottom: '0.45rem' }}
+          />
+        </div>
+      </div>
+
+      {/* Candidate Table */}
+      <div className="studio-card" style={{ overflow: 'hidden' }}>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="studio-table">
             <thead>
               <tr>
-                <th className="sortable" onClick={() => handleSort('name')}>
-                  Candidate Name {sortKey === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                <th style={{ cursor: 'pointer' }} onClick={() => handleSort('name')}>
+                  Candidate {sortKey === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
                 </th>
-                <th className="sortable" onClick={() => handleSort('grade')} style={{ width: '100px' }}>
+                <th style={{ cursor: 'pointer' }} onClick={() => handleSort('grade')}>
                   Grade {sortKey === 'grade' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
                 </th>
-                <th className="sortable" onClick={() => handleSort('average')} style={{ width: '120px' }}>
-                  GPA / Average {sortKey === 'average' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                <th style={{ cursor: 'pointer' }} onClick={() => handleSort('average')}>
+                  GPA {sortKey === 'average' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
                 </th>
-                <th style={{ width: '130px' }}>Conduct</th>
-                <th style={{ width: '110px' }}>No ≤ 3</th>
-                <th className="sortable" onClick={() => handleSort('status')} style={{ width: '170px' }}>
-                  Chapter Standing {sortKey === 'status' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                <th>Conduct</th>
+                <th>Floor</th>
+                <th style={{ cursor: 'pointer' }} onClick={() => handleSort('status')}>
+                  Standing {sortKey === 'status' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
                 </th>
-                <th style={{ width: '110px', textAlign: 'right' }}>Actions</th>
+                <th style={{ textAlign: 'right' }}>Dossier</th>
               </tr>
             </thead>
             <tbody>
               {sortedCandidates.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--color-text-muted)' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
                     No candidates matched the current search or filter criteria.
                   </td>
                 </tr>
               ) : (
                 sortedCandidates.map((candidate, idx) => (
                   <tr
-                    key={idx}
+                    key={`${candidate.studentName}-${idx}`}
                     style={{ cursor: 'pointer' }}
                     onClick={() => setSelectedCandidate(candidate)}
                   >
                     <td>
-                      <div className="student-name-cell">{candidate.studentName}</div>
+                      <div style={{ fontWeight: 600 }}>{candidate.studentName}</div>
                       {candidate.failReasons.length > 0 && (
-                        <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 2 }}>
                           {candidate.failReasons.join(' • ')}
                         </div>
                       )}
                     </td>
                     <td>
-                      <span className="grade-badge">
-                        {candidate.gradeLevel > 0 ? `Grade ${candidate.gradeLevel}` : '—'}
-                      </span>
+                      <StatusPill tone="neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                        {candidate.gradeLevel > 0 ? `Gr ${candidate.gradeLevel}` : '—'}
+                      </StatusPill>
                     </td>
-                    <td>
-                      <span className={`score-badge ${candidate.average >= 5.8 ? 'pass' : 'fail'}`}>
+                    <td className="tabular-nums">
+                      <span
+                        className="font-mono"
+                        style={{
+                          fontWeight: 700,
+                          color: candidate.average >= 5.8 ? 'var(--sig-emerald-text)' : 'var(--sig-rose-text)',
+                        }}
+                      >
                         {candidate.average.toFixed(2)}
                       </span>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginLeft: '4px' }}>/ 7.00</span>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginLeft: 4 }}>/ 7.00</span>
                     </td>
                     <td>
                       {candidate.hasAEorBE ? (
-                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-terracotta)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <XCircle size={14} /> AE/BE Flag
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--sig-rose-text)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <XCircle size={14} /> AE/BE
                         </span>
                       ) : (
-                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-sage)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <CheckCircle2 size={14} /> Clear (EE/ME)
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--sig-emerald-text)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <CheckCircle2 size={14} /> EE/ME
                         </span>
                       )}
                     </td>
                     <td>
-                      {candidate.has3OrLower ? (
-                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-terracotta)' }}>
-                          Has ≤ 3
-                        </span>
-                      ) : (
-                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-sage)' }}>
-                          All ≥ 4
-                        </span>
-                      )}
+                      <span style={{ fontSize: '0.78rem', fontWeight: 600, color: candidate.has3OrLower ? 'var(--sig-rose-text)' : 'var(--sig-emerald-text)' }}>
+                        {candidate.has3OrLower ? 'Has ≤ 3' : 'All ≥ 4'}
+                      </span>
                     </td>
                     <td>
-                      <span className={`status-pill ${candidate.isEligible ? 'eligible' : 'ineligible'}`}>
+                      <StatusPill tone={candidate.isEligible ? 'emerald' : 'rose'}>
                         {candidate.isEligible ? (
                           <>
-                            <Award size={12} color="var(--color-gold)" />
-                            Eligible for Induction
+                            <Award size={12} /> Eligible
                           </>
                         ) : (
                           <>
-                            <XCircle size={12} />
-                            Ineligible
+                            <XCircle size={12} /> Ineligible
                           </>
                         )}
-                      </span>
+                      </StatusPill>
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <button
-                        className="btn-inspect"
+                        type="button"
+                        className="studio-btn-secondary"
+                        style={{ fontSize: '0.76rem', padding: '0.35rem 0.72rem' }}
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedCandidate(candidate);
                         }}
                       >
-                        Inspect Dossier
+                        Inspect
                       </button>
                     </td>
                   </tr>
@@ -374,20 +342,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ result, 
             </tbody>
           </table>
         </div>
-
-        {/* Footer actions */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2rem' }}>
-          <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-            Showing {sortedCandidates.length} of {totalCount} candidates • CAS NHS Chapter Auditor
-          </div>
-          <button className="btn-secondary" onClick={onReset}>
-            Upload Another Document
-          </button>
-        </div>
-
       </div>
 
-      {/* Slide-over Inspection Drawer */}
       <CandidateDrawer
         candidate={selectedCandidate}
         semester={result.semester}

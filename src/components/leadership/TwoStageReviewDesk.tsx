@@ -13,10 +13,10 @@ import {
   normalizeCommentList,
 } from '../../lib/projectVolunteerHelper';
 import { FormattedProposalSections } from '../common/FormattedProposalSections';
+import { StudioHeader, StatusPill, EmptyCanvas } from '../ui/StudioPrimitives';
 import {
   CheckCircle2,
   XCircle,
-  Clock,
   Eye,
   X,
   FileCheck,
@@ -30,6 +30,8 @@ import {
   ShieldCheck,
   Copy,
   Check,
+  Search,
+  Inbox,
 } from 'lucide-react';
 
 function projectHasMonetaryCosts(project: ProjectProposal): boolean {
@@ -60,6 +62,10 @@ export const TwoStageReviewDesk: React.FC = () => {
   // Level 3 Supabase DDL SQL Modal state
   const [showMigrationModal, setShowMigrationModal] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
+
+  // Split-pane triage filter & search state
+  const [queueFilter, setQueueFilter] = useState<'my_action' | 'stage1' | 'stage2' | 'stage3' | 'receipts' | 'resolved' | 'all'>('my_action');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const loadProposals = async () => {
     try {
@@ -528,1021 +534,992 @@ export const TwoStageReviewDesk: React.FC = () => {
     (p) => !['pending_leadership', 'pending_supervisor', 'pending_administrator'].includes(p.status)
   );
 
+  const myActionQueue = proposals.filter((p) => {
+    if (isLeadership) {
+      const s1 = p.status === 'pending_leadership';
+      const rec = (p.is_completed || p.status === 'completed') && projectHasMonetaryCosts(p) && p.receipt_status === 'pending_review';
+      return s1 || rec;
+    }
+    if (isSupervisor) return p.status === 'pending_supervisor';
+    if (isAdministrator) return p.status === 'pending_administrator';
+    return false;
+  });
+
+  useEffect(() => {
+    if (!selectedProposal && proposals.length > 0) {
+      const initial = myActionQueue[0] || proposals[0];
+      if (initial) setSelectedProposal(initial);
+    } else if (selectedProposal) {
+      const refreshed = proposals.find((p) => p.id === selectedProposal.id);
+      if (refreshed && refreshed !== selectedProposal) {
+        setSelectedProposal(refreshed);
+      }
+    }
+  }, [proposals]);
+
+  const queueBaseList = (() => {
+    switch (queueFilter) {
+      case 'my_action':
+        return myActionQueue;
+      case 'stage1':
+        return pendingStage1;
+      case 'stage2':
+        return pendingStage2;
+      case 'stage3':
+        return pendingStage3;
+      case 'receipts':
+        return completedWithReceiptPending;
+      case 'resolved':
+        return resolvedProposals;
+      case 'all':
+      default:
+        return proposals;
+    }
+  })();
+
+  const visibleQueue = queueBaseList.filter((p) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      p.project_title?.toLowerCase().includes(q) ||
+      p.leaders?.toLowerCase().includes(q) ||
+      p.creator_name?.toLowerCase().includes(q) ||
+      p.advisor_name?.toLowerCase().includes(q)
+    );
+  });
+
+  const renderStatusPill = (p: ProjectProposal) => {
+    switch (p.status) {
+      case 'approved':
+        return <StatusPill tone="emerald" dot>Approved &amp; Active</StatusPill>;
+      case 'completed':
+        return <StatusPill tone="cobalt" dot>Completed</StatusPill>;
+      case 'pending_leadership':
+        return <StatusPill tone="amber" dot>Stage 1: Leadership</StatusPill>;
+      case 'pending_supervisor':
+        return <StatusPill tone="cobalt" dot>Stage 2: NHS Supervisor</StatusPill>;
+      case 'pending_administrator':
+        return <StatusPill tone="amber" dot>Stage 3: Administration</StatusPill>;
+      case 'rejected_leadership':
+        return <StatusPill tone="rose" dot>Rejected (Stage 1)</StatusPill>;
+      case 'rejected_supervisor':
+        return <StatusPill tone="rose" dot>Rejected (Stage 2)</StatusPill>;
+      case 'rejected_administrator':
+        return <StatusPill tone="rose" dot>Rejected (Stage 3)</StatusPill>;
+      case 'draft':
+        return <StatusPill tone="neutral">Draft</StatusPill>;
+      default:
+        return <StatusPill tone="neutral">{p.status}</StatusPill>;
+    }
+  };
+
+  const canActOnSelected = Boolean(
+    selectedProposal &&
+      ((isLeadership && selectedProposal.status === 'pending_leadership') ||
+        (isSupervisor && selectedProposal.status === 'pending_supervisor') ||
+        (isAdministrator && selectedProposal.status === 'pending_administrator'))
+  );
+
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem 0 3rem' }}>
-      
-      {/* Header */}
-      <div style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: isAdministrator ? '#4338CA' : 'var(--color-oxford)', fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>
-            {isAdministrator ? <ShieldCheck size={16} /> : <Clock size={16} />}
-            {isAdministrator
-              ? 'Level 3 Executive Administration Review Desk'
-              : 'Three-Stage Chapter Approval Pipeline'}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem', paddingBottom: '2.5rem' }}>
+      <StudioHeader
+        eyebrow={isAdministrator ? 'Level 3 Executive Review Desk' : 'Three-Stage Chapter Approval Pipeline'}
+        title={isAdministrator ? 'Project Proposal Executive Review' : 'Project Proposal Review Desk'}
+        subtitle={
+          isAdministrator
+            ? 'Step 3: Executive Administration Review — final chapter authorization & verification.'
+            : isLeadership
+            ? 'Step 1: Leadership Review — authorize Stage 1 approval & audit completed project receipts.'
+            : 'Step 2: NHS Supervisor Review — authorizes proposals to proceed to Level 3 Administrative sign-off.'
+        }
+        actions={
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <StatusPill tone="cobalt" dot>
+              <span className="font-mono tabular-nums">Action Queue: {myActionQueue.length}</span>
+            </StatusPill>
+            {isLeadership && (
+              <button
+                type="button"
+                className="studio-btn-secondary"
+                onClick={() => setShowMigrationModal(true)}
+                style={{ fontSize: '0.78rem', padding: '0.45rem 0.9rem' }}
+                title="Open Supabase DDL SQL for Level 3 Administrator Pipeline"
+              >
+                <ShieldCheck size={14} color="var(--accent-text)" /> Level 3 DB Migration SQL
+              </button>
+            )}
           </div>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.4rem', color: 'var(--color-navy)', margin: 0 }}>
-            {isAdministrator ? 'Project Proposal Executive Review' : 'Project Proposal Review Desk'}
-          </h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.92rem', marginTop: '0.35rem' }}>
-            {isAdministrator && 'Step 3: Executive Administration Review (Final Chapter Authorization & Verification)'}
-            {isLeadership && 'Step 1: Leadership Review (Authorize Stage 1 approval & review completed project receipts)'}
-            {isSupervisor && 'Step 2: Faculty Advisor Review (Authorizes proposal to proceed to Level 3 Administrative Sign-off)'}
-          </p>
-        </div>
+        }
+      />
 
-        {isLeadership && (
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => setShowMigrationModal(true)}
-            style={{ fontSize: '0.78rem', padding: '0.45rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', borderColor: '#C7D2FE', color: '#4338CA', backgroundColor: '#EEF2FF', fontWeight: 600 }}
-            title="Open Supabase DDL SQL for Level 3 Administrator Pipeline"
-          >
-            <ShieldCheck size={14} /> Level 3 DB Migration SQL
-          </button>
-        )}
-      </div>
-
-      {/* Receipts Awaiting Audit Alert Queue (Excluded for Administrator accounts) */}
+      {/* Receipts Awaiting Audit Alert Strip */}
       {!isAdministrator && completedWithReceiptPending.length > 0 && (
-        <div style={{ marginBottom: '2rem', padding: '1.25rem', backgroundColor: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-            <Receipt size={18} color="var(--color-gold-text)" />
-            <span style={{ fontWeight: 700, color: 'var(--color-navy)', fontSize: '0.95rem' }}>
-              Completed Projects Awaiting Proof of Purchase (Receipt) Audit ({completedWithReceiptPending.length})
+        <div
+          className="studio-card"
+          style={{
+            padding: '0.95rem 1.25rem',
+            backgroundColor: 'var(--sig-amber-bg)',
+            borderColor: 'var(--sig-amber-border)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <Receipt size={17} color="var(--sig-amber-text)" />
+            <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.88rem' }}>
+              {completedWithReceiptPending.length} Completed Project{completedWithReceiptPending.length === 1 ? '' : 's'} Awaiting Proof-of-Purchase Audit
             </span>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {completedWithReceiptPending.map((p) => (
-              <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0.75rem', backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-                <div>
-                  <strong>{p.project_title}</strong> (Led by {p.leaders})
-                </div>
-                <button
-                  type="button"
-                  className="btn-inspect"
-                  style={{ color: 'var(--color-oxford)' }}
-                  onClick={() => setSelectedProposal(p)}
-                >
-                  <Eye size={12} /> Audit Receipt
-                </button>
-              </div>
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+            {completedWithReceiptPending.slice(0, 3).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="studio-btn-secondary"
+                style={{ fontSize: '0.75rem', padding: '0.32rem 0.72rem' }}
+                onClick={() => {
+                  setQueueFilter('receipts');
+                  setSelectedProposal(p);
+                }}
+              >
+                <Eye size={12} /> {p.project_title}
+              </button>
             ))}
           </div>
         </div>
       )}
 
-      {/* Level 3 Administrator Queue (Rendered at top if isAdministrator, or as Stage 3) */}
-      {isAdministrator && (
-        <div style={{ marginBottom: '2.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', color: 'var(--color-navy)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ display: 'inline-flex', padding: '2px 8px', backgroundColor: '#EEF2FF', color: '#4338CA', borderRadius: '4px', fontSize: '0.78rem', fontWeight: 700 }}>LEVEL 3</span>
-              Awaiting Administrative Final Sign-Off ({pendingStage3.length})
-            </h2>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#4338CA', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <ShieldCheck size={14} /> Final Chapter Authorization
-            </span>
-          </div>
-
-          {pendingStage3.length === 0 ? (
-            <div className="sharp-card" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              No proposals currently awaiting Level 3 administrator final authorization.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {pendingStage3.map((p) => {
-                const rev1 = resolveStageReviewer(1, p, profilesMap);
-                const rev2 = resolveStageReviewer(2, p, profilesMap);
-                return (
-                  <div key={p.id} className="sharp-card" style={{ padding: '1.35rem', borderLeft: '4px solid #4338CA' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                          <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: '#4338CA', backgroundColor: '#EEF2FF', padding: '2px 6px', borderRadius: '3px' }}>
-                            Stage 1 & 2 Approved
-                          </span>
-                          <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.3rem', color: 'var(--color-navy)', margin: 0 }}>
-                            {p.project_title}
-                          </h3>
-                        </div>
-                        <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                          Proposed by: <strong>{p.creator_name}</strong> • Leaders: {p.leaders} • Date: {p.event_date || 'TBD'} • Volunteers: {p.volunteers_needed}
-                        </div>
-                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.4rem', fontSize: '0.75rem' }}>
-                          {rev1.isDecided && (
-                            <span style={{ color: '#166534', backgroundColor: '#F0FDF4', padding: '0.15rem 0.5rem', borderRadius: '3px' }}>
-                              Stage 1 Approved by <strong>{rev1.reviewerName}</strong>
-                            </span>
-                          )}
-                          {rev2.isDecided && (
-                            <span style={{ color: '#0369A1', backgroundColor: '#E0F2FE', padding: '0.15rem 0.5rem', borderRadius: '3px' }}>
-                              Stage 2 Approved by <strong>{rev2.reviewerName}</strong>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        className="btn-primary"
-                        style={{ fontSize: '0.82rem', padding: '0.45rem 0.95rem', backgroundColor: '#4338CA' }}
-                        onClick={() => setSelectedProposal(p)}
-                      >
-                        <Eye size={13} /> Review & Authorize (Level 3)
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Stage 1: Pending Leadership Queue */}
-      <div style={{ marginBottom: '2.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', color: 'var(--color-navy)', margin: 0 }}>
-            Stage 1: Awaiting Leadership Review ({pendingStage1.length})
-          </h2>
-          {isLeadership && (
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-oxford)', textTransform: 'uppercase' }}>
-              Your Action Required
-            </span>
-          )}
-        </div>
-
-        {pendingStage1.length === 0 ? (
-          <div className="sharp-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-            No proposals awaiting Stage 1 leadership determination.
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {pendingStage1.map((p) => (
-              <div key={p.id} className="sharp-card" style={{ padding: '1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem', color: 'var(--color-navy)', margin: '0 0 0.25rem' }}>
-                      {p.project_title}
-                    </h3>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                      Proposed by: <strong>{p.creator_name}</strong> • Leaders: {p.leaders} • Event Date: {p.event_date}
-                    </div>
-                  </div>
-                  <button className="btn-secondary" style={{ fontSize: '0.8rem', padding: '0.4rem 0.75rem' }} onClick={() => setSelectedProposal(p)}>
-                    <Eye size={13} /> {isLeadership ? 'Inspect & Vote (Stage 1)' : 'View Proposal'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Stage 2: Pending Supervisor Queue */}
-      <div style={{ marginBottom: '2.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', color: 'var(--color-navy)', margin: 0 }}>
-            Stage 2: Awaiting NHS Supervisor Sign-Off ({pendingStage2.length})
-          </h2>
-          {isSupervisor && (
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-oxford)', textTransform: 'uppercase' }}>
-              Your Action Required (Round 2)
-            </span>
-          )}
-        </div>
-
-        {pendingStage2.length === 0 ? (
-          <div className="sharp-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-            No proposals currently awaiting Stage 2 supervisor determination.
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {pendingStage2.map((p) => {
-              const rev1 = resolveStageReviewer(1, p, profilesMap);
+      {/* Linear-Style Split Triage Inbox */}
+      <div
+        className="responsive-two-col"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(300px, 370px) minmax(0, 1fr)',
+          gap: '1.25rem',
+          alignItems: 'start',
+        }}
+      >
+        {/* LEFT PANE: Filterable Triage Queue */}
+        <aside
+          className="studio-card"
+          style={{
+            padding: '1rem',
+            position: 'sticky',
+            top: '84px',
+            maxHeight: 'calc(100vh - 108px)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.75rem',
+          }}
+        >
+          {/* Queue Filter Pills */}
+          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+            {(
+              [
+                { id: 'my_action', label: `Needs Review (${myActionQueue.length})` },
+                { id: 'stage1', label: `Stage 1 (${pendingStage1.length})` },
+                { id: 'stage2', label: `Stage 2 (${pendingStage2.length})` },
+                { id: 'stage3', label: `Stage 3 (${pendingStage3.length})` },
+                ...(!isAdministrator ? [{ id: 'receipts', label: `Receipts (${completedWithReceiptPending.length})` }] : []),
+                { id: 'resolved', label: `History (${resolvedProposals.length})` },
+                { id: 'all', label: `All (${proposals.length})` },
+              ] as const
+            ).map((f) => {
+              const active = queueFilter === f.id;
               return (
-                <div key={p.id} className="sharp-card" style={{ padding: '1.25rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div>
-                      <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem', color: 'var(--color-navy)', margin: '0 0 0.25rem' }}>
-                        {p.project_title}
-                      </h3>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                        Project Supervisor: {p.advisor_name || '—'} • Date: {p.event_date}
-                      </div>
-                      {rev1.isDecided && (
-                        <div style={{ fontSize: '0.76rem', color: '#166534', backgroundColor: '#F0FDF4', padding: '0.2rem 0.5rem', borderRadius: '3px', marginTop: '0.35rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <CheckCircle2 size={12} /> Stage 1 Approved by <strong>{rev1.reviewerName}</strong> ({rev1.reviewerRole})
-                          {rev1.reviewedAt && ` • ${new Date(rev1.reviewedAt).toLocaleDateString()}`}
-                        </div>
-                      )}
-                    </div>
-                    <button className="btn-secondary" style={{ fontSize: '0.8rem', padding: '0.4rem 0.75rem' }} onClick={() => setSelectedProposal(p)}>
-                      <Eye size={13} /> {isSupervisor ? 'Review & Sign Off (Stage 2)' : 'Inspect Proposal'}
-                    </button>
-                  </div>
-                </div>
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setQueueFilter(f.id as any)}
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    padding: '0.3rem 0.65rem',
+                    borderRadius: '9999px',
+                    border: '1px solid',
+                    borderColor: active ? 'var(--accent-border)' : 'var(--border-subtle)',
+                    backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-well)',
+                    color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    transition: 'all 0.14s ease',
+                  }}
+                >
+                  {f.label}
+                </button>
               );
             })}
           </div>
-        )}
-      </div>
 
-      {/* Stage 3 Queue for non-administrator reviewers */}
-      {!isAdministrator && (
-        <div style={{ marginBottom: '2.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', color: 'var(--color-navy)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ display: 'inline-flex', padding: '2px 8px', backgroundColor: '#EEF2FF', color: '#4338CA', borderRadius: '4px', fontSize: '0.78rem', fontWeight: 700 }}>LEVEL 3</span>
-              Stage 3: Awaiting Administrator Final Authorization ({pendingStage3.length})
-            </h2>
+          {/* Search Input */}
+          <div style={{ position: 'relative' }}>
+            <Search size={13} style={{ position: 'absolute', left: '0.7rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <input
+              type="text"
+              className="studio-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title, leader, project supervisor..."
+              style={{ paddingLeft: '2rem', fontSize: '0.8rem' }}
+            />
           </div>
 
-          {pendingStage3.length === 0 ? (
-            <div className="sharp-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              No proposals currently awaiting Stage 3 administrator authorization.
+          {/* Queue List */}
+          <div style={{ overflowY: 'auto', flex: '1 1 auto', display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingRight: '2px' }}>
+            {visibleQueue.length === 0 ? (
+              <div style={{ padding: '1rem 0.5rem' }}>
+                <EmptyCanvas
+                  icon={<Inbox size={22} />}
+                  title="Queue empty"
+                  description="No proposals match this triage filter."
+                />
+              </div>
+            ) : (
+              visibleQueue.map((p) => {
+                const isSelected = selectedProposal?.id === p.id;
+                const needsReceipt = (p.is_completed || p.status === 'completed') && projectHasMonetaryCosts(p) && p.receipt_status === 'pending_review';
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedProposal(p);
+                      setDecisionNotes('');
+                    }}
+                    className="studio-well"
+                    style={{
+                      width: '100%',
+                      textAlign: 'left',
+                      padding: '0.8rem 0.9rem',
+                      border: '1px solid',
+                      borderColor: isSelected ? 'var(--accent-border)' : 'var(--border-subtle)',
+                      borderLeftWidth: isSelected ? '3px' : '1px',
+                      borderLeftColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
+                      backgroundColor: isSelected ? 'var(--accent-soft)' : 'var(--bg-well)',
+                      color: 'var(--text-primary)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.35rem',
+                      transition: 'all 0.14s ease',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      {renderStatusPill(p)}
+                      {needsReceipt && (
+                        <StatusPill tone="amber">
+                          <Receipt size={10} /> Receipt
+                        </StatusPill>
+                      )}
+                    </div>
+                    <div className="font-display" style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.25 }}>
+                      {p.project_title}
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span>{p.creator_name || p.leaders || 'Member'}</span>
+                      <span className="font-mono tabular-nums">{p.event_date || 'No date'}</span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
+        {/* RIGHT PANE: Live Review Dossier */}
+        <section className="studio-card" style={{ padding: 0, overflow: 'hidden' }}>
+          {!selectedProposal ? (
+            <div style={{ padding: '4rem 2rem' }}>
+              <EmptyCanvas
+                icon={<Eye size={28} />}
+                title="Select a Proposal to Inspect"
+                description="Choose any proposal from the triage inbox on the left to inspect its full details, audit pipeline, budget, and discussion thread."
+              />
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {pendingStage3.map((p) => {
-                const rev1 = resolveStageReviewer(1, p, profilesMap);
-                const rev2 = resolveStageReviewer(2, p, profilesMap);
-                return (
-                  <div key={p.id} className="sharp-card" style={{ padding: '1.25rem', borderLeft: '4px solid #4338CA' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                      <div>
-                        <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem', color: 'var(--color-navy)', margin: '0 0 0.25rem' }}>
-                          {p.project_title}
-                        </h3>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                          Approved by Leadership & Supervisor • Pending Final Administrator Sign-Off
-                        </div>
-                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.35rem', fontSize: '0.75rem' }}>
-                          {rev1.isDecided && (
-                            <span style={{ color: '#166534', backgroundColor: '#F0FDF4', padding: '0.15rem 0.5rem', borderRadius: '3px' }}>
-                              Stage 1: <strong>{rev1.reviewerName}</strong>
-                            </span>
-                          )}
-                          {rev2.isDecided && (
-                            <span style={{ color: '#0369A1', backgroundColor: '#E0F2FE', padding: '0.15rem 0.5rem', borderRadius: '3px' }}>
-                              Stage 2: <strong>{rev2.reviewerName}</strong>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <button className="btn-secondary" style={{ fontSize: '0.8rem', padding: '0.4rem 0.75rem' }} onClick={() => setSelectedProposal(p)}>
-                        <Eye size={13} /> Inspect Proposal
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Concluded / Active Projects Queue */}
-      <div>
-        <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', color: 'var(--color-navy)', marginBottom: '1rem' }}>
-          Active & Concluded Projects ({resolvedProposals.length})
-        </h2>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {resolvedProposals.map((p) => {
-            const hasCosts = projectHasMonetaryCosts(p);
-            const isCompleted = p.is_completed || p.status === 'completed';
-            const rev1 = resolveStageReviewer(1, p, profilesMap);
-            const rev2 = resolveStageReviewer(2, p, profilesMap);
-            const rev3 = resolveStageReviewer(3, p, profilesMap);
-
-            return (
-              <div key={p.id} className="sharp-card" style={{ padding: '1rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {/* Dossier Header */}
+              <div
+                style={{
+                  padding: '1.35rem 1.75rem',
+                  borderBottom: '1px solid var(--border-subtle)',
+                  backgroundColor: 'var(--bg-elevated)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  flexWrap: 'wrap',
+                  gap: '1rem',
+                }}
+              >
                 <div>
-                  <div style={{ fontWeight: 600, color: 'var(--color-navy)' }}>{p.project_title}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                    Leaders: {p.leaders} • Date: {p.event_date} • Status: <strong style={{ textTransform: 'capitalize' }}>{p.status.replace('_', ' ')}</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.45rem', flexWrap: 'wrap' }}>
+                    {renderStatusPill(selectedProposal)}
+                    <span
+                      className="font-mono tabular-nums"
+                      style={{
+                        fontSize: '0.72rem',
+                        color: 'var(--text-muted)',
+                        padding: '0.16rem 0.5rem',
+                        borderRadius: '9999px',
+                        backgroundColor: 'var(--bg-well)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      ID #{selectedProposal.id.slice(0, 8)}
+                    </span>
                   </div>
-                  <div style={{ fontSize: '0.73rem', color: 'var(--color-text-secondary)', marginTop: '0.25rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    {rev1.isDecided && <span>Stage 1: <strong>{rev1.reviewerName}</strong></span>}
-                    {rev2.isDecided && <span>• Stage 2: <strong>{rev2.reviewerName}</strong></span>}
-                    {rev3.isDecided && <span>• Stage 3: <strong>{rev3.reviewerName}</strong></span>}
+                  <h2 className="font-display" style={{ fontSize: '1.6rem', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)', margin: 0, lineHeight: 1.2 }}>
+                    {selectedProposal.project_title}
+                  </h2>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.35rem', display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <span>Proposed by: <strong style={{ color: 'var(--text-secondary)' }}>{selectedProposal.creator_name}</strong></span>
+                    <span>•</span>
+                    <span>Project Supervisor: <strong style={{ color: 'var(--text-secondary)' }}>{selectedProposal.advisor_name || '—'}</strong></span>
+                    <span>•</span>
+                    <span>Leaders: <strong style={{ color: 'var(--text-secondary)' }}>{selectedProposal.leaders}</strong></span>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  {isCompleted && hasCosts && (
-                    p.receipt_url ? (
-                      p.receipt_status === 'approved' ? (
-                        <span className="status-pill eligible" style={{ fontSize: '0.7rem' }}>
-                          <FileCheck size={11} /> Receipt Approved
-                        </span>
-                      ) : (
-                        <span className="status-pill" style={{ backgroundColor: '#EFF6FF', color: '#1E3A8A', fontSize: '0.7rem' }}>
-                          <Receipt size={11} /> Receipt Uploaded
-                        </span>
-                      )
-                    ) : (
-                      <span className="status-pill ineligible" style={{ fontSize: '0.7rem' }}>
-                        Receipt Missing
-                      </span>
-                    )
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                  {isLeadership && selectedProposal.status !== 'approved' && selectedProposal.status !== 'completed' && (
+                    <button
+                      type="button"
+                      className="studio-btn-danger"
+                      style={{ fontSize: '0.78rem', padding: '0.42rem 0.85rem' }}
+                      onClick={() => handleDeleteProposal(selectedProposal)}
+                    >
+                      <Trash2 size={13} /> Delete Proposal
+                    </button>
                   )}
-
-                  <button className="btn-inspect" onClick={() => setSelectedProposal(p)}>
-                    <Eye size={12} /> View Details
-                  </button>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </div>
 
-      {/* PROPOSAL DETAILS & AUDIT MODAL */}
-      {selectedProposal && (
-        <div className="drawer-backdrop" onClick={() => setSelectedProposal(null)}>
-          <div
-            className="sharp-card"
-            style={{
-              width: '100%',
-              maxWidth: '680px',
-              margin: 'auto',
-              backgroundColor: 'var(--color-surface)',
-              padding: '2.5rem',
-              position: 'relative',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setSelectedProposal(null)}
-              style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}
-            >
-              <X size={20} />
-            </button>
+              {/* Dossier Body */}
+              <div style={{ padding: '1.5rem 1.75rem', display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+                {/* 3-Stage Determination Audit Box */}
+                <div className="studio-well" style={{ padding: '1.15rem' }}>
+                  <div className="studio-label" style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <ShieldCheck size={14} color="var(--accent)" />
+                    Official Review Determination Audit
+                  </div>
 
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.8rem', color: 'var(--color-navy)', margin: '0 0 0.25rem' }}>
-              {selectedProposal.project_title}
-            </h2>
-            <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '1.5rem' }}>
-              Proposed by: <strong>{selectedProposal.leaders}</strong> • Project Supervisor: <strong>{selectedProposal.advisor_name || '—'}</strong>
-            </div>
-
-            {/* Multi-Stage Review Attribution & Audit Card */}
-            <div style={{ backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', padding: '1rem 1.25rem', marginBottom: '1.5rem', borderRadius: '4px' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--color-navy)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <ShieldCheck size={16} color="var(--color-oxford)" />
-                Official Review Determination Audit
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-                {/* Stage 1 */}
-                {(() => {
-                  const r1 = resolveStageReviewer(1, selectedProposal, profilesMap);
-                  return (
-                    <div style={{ padding: '0.65rem 0.85rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', borderLeft: r1.decision === 'approved' ? '3px solid #10B981' : r1.decision === 'rejected' ? '3px solid #EF4444' : '3px solid #F59E0B' }}>
-                      <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Stage 1: Leadership</div>
-                      <div style={{ fontWeight: 700, fontSize: '0.82rem', color: r1.decision === 'approved' ? '#166534' : r1.decision === 'rejected' ? '#991B1B' : '#92400E', textTransform: 'capitalize', marginTop: '0.15rem' }}>
-                        {r1.decision ? `${r1.decision}` : 'Pending Determination'}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--color-navy)', marginTop: '0.2rem' }}>
-                        Reviewer: <strong>{r1.reviewerName}</strong>
-                      </div>
-                      {r1.reviewedAt && (
-                        <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>
-                          {new Date(r1.reviewedAt).toLocaleDateString()}
-                        </div>
-                      )}
-                      {r1.notes && (
-                        <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', fontStyle: 'italic', marginTop: '0.3rem' }}>
-                          "{r1.notes}"
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* Stage 2 */}
-                {(() => {
-                  const r2 = resolveStageReviewer(2, selectedProposal, profilesMap);
-                  return (
-                    <div style={{ padding: '0.65rem 0.85rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', borderLeft: r2.decision === 'approved' ? '3px solid #10B981' : r2.decision === 'rejected' ? '3px solid #EF4444' : '3px solid #94A3B8' }}>
-                      <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Stage 2: NHS Supervisor</div>
-                      <div style={{ fontWeight: 700, fontSize: '0.82rem', color: r2.decision === 'approved' ? '#166534' : r2.decision === 'rejected' ? '#991B1B' : '#64748B', textTransform: 'capitalize', marginTop: '0.15rem' }}>
-                        {r2.decision ? `${r2.decision}` : 'Pending Determination'}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--color-navy)', marginTop: '0.2rem' }}>
-                        Reviewer: <strong>{r2.reviewerName}</strong>
-                      </div>
-                      {r2.reviewedAt && (
-                        <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>
-                          {new Date(r2.reviewedAt).toLocaleDateString()}
-                        </div>
-                      )}
-                      {r2.notes && (
-                        <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', fontStyle: 'italic', marginTop: '0.3rem' }}>
-                          "{r2.notes}"
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* Stage 3 */}
-                {(() => {
-                  const r3 = resolveStageReviewer(3, selectedProposal, profilesMap);
-                  return (
-                    <div style={{ padding: '0.65rem 0.85rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', borderLeft: r3.decision === 'approved' ? '3px solid #4338CA' : r3.decision === 'rejected' ? '3px solid #EF4444' : '3px solid #94A3B8' }}>
-                      <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Stage 3: Administrator</div>
-                      <div style={{ fontWeight: 700, fontSize: '0.82rem', color: r3.decision === 'approved' ? '#4338CA' : r3.decision === 'rejected' ? '#991B1B' : '#64748B', textTransform: 'capitalize', marginTop: '0.15rem' }}>
-                        {r3.decision ? `${r3.decision}` : 'Pending Determination'}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--color-navy)', marginTop: '0.2rem' }}>
-                        Reviewer: <strong>{r3.reviewerName}</strong>
-                      </div>
-                      {r3.reviewedAt && (
-                        <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>
-                          {new Date(r3.reviewedAt).toLocaleDateString()}
-                        </div>
-                      )}
-                      {r3.notes && (
-                        <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)', fontStyle: 'italic', marginTop: '0.3rem' }}>
-                          "{r3.notes}"
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* Dedicated Approval & Decision Messages Section (Separated from User Comments) */}
-              {(() => {
-                const approvalMsgs = getApprovalMessages(selectedProposal.comments);
-                if (approvalMsgs.length === 0) return null;
-                return (
-                  <div style={{ marginTop: '0.9rem', paddingTop: '0.75rem', borderTop: '1px solid var(--color-border)' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--color-navy)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <FileCheck size={12} color="var(--color-oxford)" />
-                      Official Approval & Decision Log ({approvalMsgs.length})
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                      {approvalMsgs.map((msg, idx) => {
-                        const msgDate = msg.created_at ? new Date(msg.created_at) : null;
-                        const formattedMsgDate = msgDate && !isNaN(msgDate.getTime())
-                          ? `${msgDate.toLocaleDateString()} ${msgDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                          : '';
-                        return (
-                          <div
-                            key={msg.id || `approval-msg-${idx}`}
-                            style={{
-                              padding: '0.45rem 0.65rem',
-                              backgroundColor: '#FFFFFF',
-                              border: '1px solid #E2E8F0',
-                              borderLeft: '3px solid var(--color-oxford)',
-                              borderRadius: '3px',
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              flexWrap: 'wrap',
-                              gap: '0.4rem',
-                              fontSize: '0.75rem',
-                            }}
-                          >
-                            <span style={{ color: 'var(--color-navy)', fontWeight: 500 }}>{msg.content}</span>
-                            {formattedMsgDate && (
-                              <span style={{ fontSize: '0.66rem', color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>
-                                {formattedMsgDate}
-                              </span>
-                            )}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
+                    {(() => {
+                      const r1 = resolveStageReviewer(1, selectedProposal, profilesMap);
+                      const borderCol = r1.decision === 'approved' ? 'var(--sig-emerald)' : r1.decision === 'rejected' ? 'var(--sig-rose)' : 'var(--sig-amber)';
+                      const textCol = r1.decision === 'approved' ? 'var(--sig-emerald-text)' : r1.decision === 'rejected' ? 'var(--sig-rose-text)' : 'var(--sig-amber-text)';
+                      return (
+                        <div className="studio-card" style={{ borderLeftWidth: '3px', borderLeftColor: borderCol, padding: '0.85rem 0.95rem' }}>
+                          <div className="studio-label" style={{ marginBottom: '0.2rem' }}>Stage 1: Leadership</div>
+                          <div style={{ fontWeight: 700, fontSize: '0.82rem', color: textCol }}>
+                            {r1.decision === 'approved' ? 'Approved' : r1.decision === 'rejected' ? 'Rejected' : 'Pending Determination'}
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-
-            {/* Event Specs */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginBottom: '1.5rem', backgroundColor: '#F8FAFC', padding: '1rem', border: '1px solid var(--color-border)' }}>
-              <div>
-                <div className="kpi-label">Event Date</div>
-                <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{selectedProposal.event_date}</div>
-              </div>
-              <div>
-                <div className="kpi-label">Location</div>
-                <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{selectedProposal.location}</div>
-              </div>
-              <div>
-                <div className="kpi-label">Volunteers Needed</div>
-                <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{selectedProposal.volunteers_needed}</div>
-              </div>
-            </div>
-
-            {/* Structured Proposal Sections */}
-            <div style={{ marginBottom: '1.25rem' }}>
-              <FormattedProposalSections project={selectedProposal} showInternalLogistics={true} />
-            </div>
-
-            {/* PROOF OF PURCHASE AUDIT SECTION */}
-            {(selectedProposal.is_completed || selectedProposal.status === 'completed') && projectHasMonetaryCosts(selectedProposal) && (
-              <div style={{ marginTop: '1.5rem', padding: '1.25rem', backgroundColor: '#FFFBEB', border: '1px solid #FDE68A' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                  <Receipt size={16} color="var(--color-gold-text)" />
-                  <span style={{ fontWeight: 700, color: 'var(--color-navy)', fontSize: '0.95rem' }}>
-                    Proof of Purchase & Financial Reconciliation Audit
-                  </span>
-                </div>
-
-                {/* Stitch Financial Reconciliation Summary Grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', marginBottom: '1rem', backgroundColor: '#FFFFFF', padding: '0.85rem', border: '1px solid #FDE68A' }}>
-                  <div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Approved Budget</div>
-                    <div style={{ fontWeight: 700, fontFamily: 'monospace', fontSize: '1.05rem', color: 'var(--color-navy)' }}>
-                      {((selectedProposal.costs || []).reduce((acc, c) => {
-                        const matches = c.match(/\d+/g);
-                        if (!matches) return acc;
-                        return acc + matches.reduce((sum, n) => sum + parseInt(n, 10), 0);
-                      }, 0)).toLocaleString()} DHS
-                    </div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Receipt Document</div>
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: selectedProposal.receipt_url ? 'var(--color-sage-text)' : 'var(--color-terracotta)' }}>
-                      {selectedProposal.receipt_url ? '1 File Attached' : 'None Uploaded'}
-                    </div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Audit Status</div>
-                    <div>
-                      {selectedProposal.receipt_status === 'approved' ? (
-                        <span className="status-pill eligible" style={{ fontSize: '0.7rem' }}>Reconciled & Approved</span>
-                      ) : selectedProposal.receipt_status === 'rejected' ? (
-                        <span className="status-pill ineligible" style={{ fontSize: '0.7rem' }}>Revision Needed</span>
-                      ) : (
-                        <span className="status-pill" style={{ backgroundColor: '#EFF6FF', color: '#1E3A8A', fontSize: '0.7rem' }}>Pending Audit</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {selectedProposal.receipt_url ? (
-                  <div>
-                    <div style={{ marginBottom: '0.75rem' }}>
-                      <a
-                        href={selectedProposal.receipt_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn-primary"
-                        style={{ fontSize: '0.8rem', padding: '0.4rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                      >
-                        <FileCheck size={14} /> Open Receipt Document / Image <ExternalLink size={12} />
-                      </a>
-                    </div>
-
-                    <div style={{ fontSize: '0.8rem', marginBottom: '0.75rem' }}>
-                      Current Audit Status: <strong style={{ textTransform: 'capitalize' }}>{selectedProposal.receipt_status || 'Pending'}</strong>
-                    </div>
-
-                    {isLeadership && (
-                      <div>
-                        <input
-                          type="text"
-                          placeholder="Optional feedback notes for student (e.g. Total matches budget, or Re-upload itemized receipt)..."
-                          value={receiptFeedback}
-                          onChange={(e) => setReceiptFeedback(e.target.value)}
-                          style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.82rem', marginBottom: '0.5rem' }}
-                        />
-                        <div style={{ display: 'flex', gap: '0.5rem' }}>
-                          <button
-                            type="button"
-                            className="btn-primary"
-                            style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem' }}
-                            disabled={actionLoading}
-                            onClick={() => handleReceiptAudit('approved')}
-                          >
-                            <CheckCircle2 size={13} /> Approve Receipt
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-secondary"
-                            style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', borderColor: 'var(--color-terracotta)', color: 'var(--color-terracotta)' }}
-                            disabled={actionLoading}
-                            onClick={() => handleReceiptAudit('rejected')}
-                          >
-                            <XCircle size={13} /> Request Resubmission
-                          </button>
+                          <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                            Reviewer: <strong style={{ color: 'var(--text-primary)' }}>{r1.reviewerName || 'Chapter Leadership'}</strong>
+                          </div>
+                          {r1.reviewedAt && (
+                            <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                              {new Date(r1.reviewedAt).toLocaleString()}
+                            </div>
+                          )}
+                          {r1.notes && (
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontStyle: 'italic', marginTop: '0.35rem' }}>
+                              &ldquo;{r1.notes}&rdquo;
+                            </div>
+                          )}
                         </div>
+                      );
+                    })()}
+
+                    {(() => {
+                      const r2 = resolveStageReviewer(2, selectedProposal, profilesMap);
+                      const borderCol = r2.decision === 'approved' ? 'var(--sig-emerald)' : r2.decision === 'rejected' ? 'var(--sig-rose)' : selectedProposal.status === 'pending_supervisor' ? 'var(--accent)' : 'var(--border-strong)';
+                      const textCol = r2.decision === 'approved' ? 'var(--sig-emerald-text)' : r2.decision === 'rejected' ? 'var(--sig-rose-text)' : selectedProposal.status === 'pending_supervisor' ? 'var(--accent-text)' : 'var(--text-muted)';
+                      return (
+                        <div className="studio-card" style={{ borderLeftWidth: '3px', borderLeftColor: borderCol, padding: '0.85rem 0.95rem' }}>
+                          <div className="studio-label" style={{ marginBottom: '0.2rem' }}>Stage 2: NHS Supervisor</div>
+                          <div style={{ fontWeight: 700, fontSize: '0.82rem', color: textCol }}>
+                            {r2.decision === 'approved' ? 'Approved' : r2.decision === 'rejected' ? 'Rejected' : selectedProposal.status === 'pending_supervisor' ? 'In Review' : 'Pending Determination'}
+                          </div>
+                          <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                            Reviewer: <strong style={{ color: 'var(--text-primary)' }}>{r2.reviewerName || 'NHS Supervisor'}</strong>
+                          </div>
+                          {r2.reviewedAt && (
+                            <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                              {new Date(r2.reviewedAt).toLocaleString()}
+                            </div>
+                          )}
+                          {r2.notes && (
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontStyle: 'italic', marginTop: '0.35rem' }}>
+                              &ldquo;{r2.notes}&rdquo;
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {(() => {
+                      const r3 = resolveStageReviewer(3, selectedProposal, profilesMap);
+                      const isDone = selectedProposal.status === 'approved' || selectedProposal.status === 'completed' || r3.decision === 'approved';
+                      const isRej = r3.decision === 'rejected' || selectedProposal.status === 'rejected_administrator';
+                      const borderCol = isDone ? 'var(--sig-emerald)' : isRej ? 'var(--sig-rose)' : selectedProposal.status === 'pending_administrator' ? 'var(--sig-amber)' : 'var(--border-strong)';
+                      const textCol = isDone ? 'var(--sig-emerald-text)' : isRej ? 'var(--sig-rose-text)' : selectedProposal.status === 'pending_administrator' ? 'var(--sig-amber-text)' : 'var(--text-muted)';
+                      return (
+                        <div className="studio-card" style={{ borderLeftWidth: '3px', borderLeftColor: borderCol, padding: '0.85rem 0.95rem' }}>
+                          <div className="studio-label" style={{ marginBottom: '0.2rem' }}>Stage 3: Administrator</div>
+                          <div style={{ fontWeight: 700, fontSize: '0.82rem', color: textCol }}>
+                            {isDone ? 'Approved' : isRej ? 'Rejected' : selectedProposal.status === 'pending_administrator' ? 'Final Review' : 'Pending Determination'}
+                          </div>
+                          <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                            Reviewer: <strong style={{ color: 'var(--text-primary)' }}>{r3.reviewerName || 'Chapter Administrator'}</strong>
+                          </div>
+                          {r3.reviewedAt && (
+                            <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                              {new Date(r3.reviewedAt).toLocaleString()}
+                            </div>
+                          )}
+                          {r3.notes && (
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontStyle: 'italic', marginTop: '0.35rem' }}>
+                              &ldquo;{r3.notes}&rdquo;
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Official Approval & Decision Log */}
+                  {(() => {
+                    const approvalMsgs = getApprovalMessages(selectedProposal.comments);
+                    if (approvalMsgs.length === 0) return null;
+                    return (
+                      <div style={{ marginTop: '0.95rem', paddingTop: '0.8rem', borderTop: '1px solid var(--border-subtle)' }}>
+                        <div className="studio-label" style={{ marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <FileCheck size={12} color="var(--accent)" />
+                          Official Approval &amp; Decision Log ({approvalMsgs.length})
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                          {approvalMsgs.map((msg, idx) => {
+                            const msgDate = msg.created_at ? new Date(msg.created_at) : null;
+                            const formattedMsgDate = msgDate && !isNaN(msgDate.getTime())
+                              ? `${msgDate.toLocaleDateString()} ${msgDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                              : '';
+                            return (
+                              <div
+                                key={msg.id || `approval-msg-${idx}`}
+                                className="studio-card"
+                                style={{
+                                  padding: '0.5rem 0.75rem',
+                                  borderLeftWidth: '3px',
+                                  borderLeftColor: 'var(--accent)',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  flexWrap: 'wrap',
+                                  gap: '0.4rem',
+                                  fontSize: '0.76rem',
+                                }}
+                              >
+                                <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{msg.content}</span>
+                                {formattedMsgDate && (
+                                  <span className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                                    {formattedMsgDate}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* Event Specs */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.85rem' }}>
+                  <div className="studio-well" style={{ padding: '0.85rem 1rem' }}>
+                    <div className="studio-label">Event Date</div>
+                    <div className="font-mono" style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)', marginTop: '0.2rem' }}>{selectedProposal.event_date || '—'}</div>
+                  </div>
+                  <div className="studio-well" style={{ padding: '0.85rem 1rem' }}>
+                    <div className="studio-label">Location</div>
+                    <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)', marginTop: '0.2rem' }}>{selectedProposal.location || '—'}</div>
+                  </div>
+                  <div className="studio-well" style={{ padding: '0.85rem 1rem' }}>
+                    <div className="studio-label">Volunteers Needed</div>
+                    <div className="font-mono tabular-nums" style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)', marginTop: '0.2rem' }}>{selectedProposal.volunteers_needed}</div>
+                  </div>
+                </div>
+
+                {/* Structured Proposal Sections */}
+                <FormattedProposalSections project={selectedProposal} showInternalLogistics={true} />
+
+                {/* PROOF OF PURCHASE AUDIT SECTION */}
+                {(selectedProposal.is_completed || selectedProposal.status === 'completed') && projectHasMonetaryCosts(selectedProposal) && (
+                  <div
+                    className="studio-card"
+                    style={{
+                      padding: '1.2rem',
+                      backgroundColor: 'var(--sig-amber-bg)',
+                      borderColor: 'var(--sig-amber-border)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.8rem' }}>
+                      <Receipt size={16} color="var(--sig-amber-text)" />
+                      <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.95rem' }}>
+                        Proof of Purchase &amp; Financial Reconciliation Audit
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
+                      <div className="studio-card" style={{ padding: '0.8rem 0.95rem' }}>
+                        <div className="studio-label">Approved Budget</div>
+                        <div className="font-mono tabular-nums" style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                          {((selectedProposal.costs || []).reduce((acc, c) => {
+                            const matches = c.match(/\d+/g);
+                            if (!matches) return acc;
+                            return acc + matches.reduce((sum, n) => sum + parseInt(n, 10), 0);
+                          }, 0)).toLocaleString()} DHS
+                        </div>
+                      </div>
+                      <div className="studio-card" style={{ padding: '0.8rem 0.95rem' }}>
+                        <div className="studio-label">Receipt Document</div>
+                        <div style={{ fontWeight: 700, fontSize: '0.88rem', color: selectedProposal.receipt_url ? 'var(--sig-emerald-text)' : 'var(--sig-rose-text)', marginTop: '0.2rem' }}>
+                          {selectedProposal.receipt_url ? '1 File Attached' : 'None Uploaded'}
+                        </div>
+                      </div>
+                      <div className="studio-card" style={{ padding: '0.8rem 0.95rem' }}>
+                        <div className="studio-label">Audit Status</div>
+                        <div style={{ marginTop: '0.25rem' }}>
+                          {selectedProposal.receipt_status === 'approved' ? (
+                            <StatusPill tone="emerald">Reconciled &amp; Approved</StatusPill>
+                          ) : selectedProposal.receipt_status === 'rejected' ? (
+                            <StatusPill tone="rose">Revision Needed</StatusPill>
+                          ) : (
+                            <StatusPill tone="amber">Pending Audit</StatusPill>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {selectedProposal.receipt_url ? (
+                      <div>
+                        <div style={{ marginBottom: '0.75rem' }}>
+                          <a
+                            href={selectedProposal.receipt_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="studio-btn-primary"
+                            style={{ fontSize: '0.8rem', padding: '0.42rem 0.9rem', textDecoration: 'none' }}
+                          >
+                            <FileCheck size={14} /> Open Receipt Document / Image <ExternalLink size={12} />
+                          </a>
+                        </div>
+
+                        <div style={{ fontSize: '0.8rem', marginBottom: '0.75rem', color: 'var(--text-secondary)' }}>
+                          Current Audit Status: <strong style={{ textTransform: 'capitalize', color: 'var(--text-primary)' }}>{selectedProposal.receipt_status || 'Pending'}</strong>
+                        </div>
+
+                        {isLeadership && (
+                          <div>
+                            <input
+                              type="text"
+                              className="studio-input"
+                              placeholder="Optional feedback notes for student (e.g. Total matches budget, or Re-upload itemized receipt)..."
+                              value={receiptFeedback}
+                              onChange={(e) => setReceiptFeedback(e.target.value)}
+                              style={{ marginBottom: '0.6rem', fontSize: '0.82rem' }}
+                            />
+                            <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="studio-btn-primary"
+                                style={{ fontSize: '0.78rem', padding: '0.42rem 0.85rem' }}
+                                disabled={actionLoading}
+                                onClick={() => handleReceiptAudit('approved')}
+                              >
+                                <CheckCircle2 size={13} /> Approve Receipt
+                              </button>
+                              <button
+                                type="button"
+                                className="studio-btn-danger"
+                                style={{ fontSize: '0.78rem', padding: '0.42rem 0.85rem' }}
+                                disabled={actionLoading}
+                                onClick={() => handleReceiptAudit('rejected')}
+                              >
+                                <XCircle size={13} /> Request Resubmission
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: '0.82rem', color: 'var(--sig-rose-text)', fontWeight: 600 }}>
+                        Student has not yet uploaded proof of purchase receipt.
                       </div>
                     )}
                   </div>
-                ) : (
-                  <div style={{ fontSize: '0.82rem', color: 'var(--color-terracotta-text)' }}>
-                    Student has not yet uploaded proof of purchase receipt.
+                )}
+
+                {/* Revision Feedback & Discussion Thread */}
+                <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '1.25rem' }}>
+                  {(() => {
+                    const displayComments = getDisplayComments(selectedProposal.comments);
+                    return (
+                      <>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <MessageSquare size={16} color="var(--accent)" />
+                            <h3 className="font-display" style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                              Revision Feedback &amp; Comments ({displayComments.length})
+                            </h3>
+                          </div>
+                          {isLeadership && (
+                            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                              Moderator Mode: Remove any comment or edit your own.
+                            </span>
+                          )}
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', marginBottom: '1rem' }}>
+                          {displayComments.length === 0 ? (
+                            <div className="studio-well" style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                              No feedback comments posted yet. Add instructions or required modifications below.
+                            </div>
+                          ) : (
+                            displayComments.map((c, idx) => {
+                              const cDate = c.created_at ? new Date(c.created_at) : null;
+                              const cDateFormatted = cDate && !isNaN(cDate.getTime())
+                                ? `${cDate.toLocaleDateString()} ${cDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                : '';
+                              const isOwn = canEditComment(c, user);
+                              const canRemove = canDeleteComment(c, user, isLeadership);
+                              const isEditingThis = editingCommentId === c.id;
+                              const isDeletingThis = deletingCommentId === c.id;
+
+                              return (
+                                <div
+                                  key={c.id || `comment-${idx}`}
+                                  className="studio-well"
+                                  style={{
+                                    padding: '0.9rem 1rem',
+                                    borderLeftWidth: '3px',
+                                    borderLeftColor:
+                                      c.author_role === 'administrator'
+                                        ? 'var(--accent)'
+                                        : c.author_role === 'supervisor'
+                                        ? 'var(--sig-emerald)'
+                                        : c.author_role === 'leadership'
+                                        ? 'var(--sig-amber)'
+                                        : 'var(--border-subtle)',
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                      <strong style={{ fontSize: '0.84rem', color: 'var(--text-primary)' }}>{c.author_name || 'Reviewer'}</strong>
+                                      {c.author_role && (
+                                        <StatusPill
+                                          tone={
+                                            c.author_role === 'administrator'
+                                              ? 'cobalt'
+                                              : c.author_role === 'supervisor'
+                                              ? 'emerald'
+                                              : c.author_role === 'leadership'
+                                              ? 'amber'
+                                              : 'neutral'
+                                          }
+                                        >
+                                          {c.author_role === 'administrator' ? 'Administrator' : c.author_role === 'supervisor' ? 'NHS Supervisor' : c.author_role}
+                                        </StatusPill>
+                                      )}
+                                    </div>
+
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                      {cDateFormatted && (
+                                        <span className="font-mono" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                                          {cDateFormatted}
+                                          {c.updated_at ? ' (edited)' : ''}
+                                        </span>
+                                      )}
+
+                                      {isOwn && !isEditingThis && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setEditingCommentId(c.id);
+                                            setEditingCommentText(c.content);
+                                          }}
+                                          className="studio-btn-secondary"
+                                          style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem' }}
+                                          title="Modify your comment"
+                                        >
+                                          <Edit3 size={10} /> Edit
+                                        </button>
+                                      )}
+
+                                      {canRemove && !isEditingThis && (
+                                        <button
+                                          type="button"
+                                          disabled={isDeletingThis}
+                                          onClick={() => handleDeleteComment(c)}
+                                          className="studio-btn-danger"
+                                          style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem' }}
+                                          title={isOwn ? 'Delete your comment' : 'Moderator: Remove this comment'}
+                                        >
+                                          <Trash2 size={10} /> {isDeletingThis ? 'Removing...' : isOwn ? 'Delete' : 'Remove'}
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {isEditingThis ? (
+                                    <div style={{ marginTop: '0.45rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                                      <textarea
+                                        rows={2}
+                                        className="studio-input"
+                                        value={editingCommentText}
+                                        onChange={(e) => setEditingCommentText(e.target.value)}
+                                        style={{ resize: 'vertical' }}
+                                      />
+                                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.4rem' }}>
+                                        <button
+                                          type="button"
+                                          className="studio-btn-secondary"
+                                          style={{ fontSize: '0.72rem', padding: '0.28rem 0.65rem' }}
+                                          onClick={() => {
+                                            setEditingCommentId(null);
+                                            setEditingCommentText('');
+                                          }}
+                                        >
+                                          Cancel
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="studio-btn-primary"
+                                          disabled={savingCommentEdit || !editingCommentText.trim()}
+                                          style={{ fontSize: '0.72rem', padding: '0.28rem 0.72rem' }}
+                                          onClick={() => handleSaveEditComment(c)}
+                                        >
+                                          <Save size={11} /> {savingCommentEdit ? 'Saving...' : 'Save Changes'}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <p style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.5, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
+                                      {c.content}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      </>
+                    );
+                  })()}
+
+                  <form onSubmit={handleAddComment} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <textarea
+                      rows={2}
+                      className="studio-input"
+                      placeholder="Post comment or revision instruction for student..."
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="submit"
+                        className="studio-btn-secondary"
+                        disabled={submittingComment || !commentText.trim()}
+                        style={{ fontSize: '0.78rem', padding: '0.42rem 0.85rem' }}
+                      >
+                        <Send size={12} /> {submittingComment ? 'Posting...' : 'Post Comment'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* Stage Informational Banners when waiting on another reviewer */}
+                {isSupervisor && selectedProposal.status === 'pending_leadership' && (
+                  <div className="studio-well" style={{ padding: '1rem 1.15rem' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.88rem' }}>
+                      Stage 1: Awaiting Chapter Leadership Determination
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                      This proposal is currently in the first review stage conducted by student chapter leadership. Once approved by leadership, it will advance to Stage 2 for your faculty determination.
+                    </div>
+                  </div>
+                )}
+
+                {isAdministrator && (selectedProposal.status === 'pending_leadership' || selectedProposal.status === 'pending_supervisor') && (
+                  <div className="studio-well" style={{ padding: '1rem 1.15rem' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.88rem' }}>
+                      Awaiting Prior Round Approvals (Stage {selectedProposal.status === 'pending_leadership' ? '1: Leadership' : '2: NHS Supervisor'})
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                      As Chapter Administrator, your final authorization unlocks once the proposal passes Stage 1 (Leadership) and Stage 2 (NHS Supervisor).
+                    </div>
+                  </div>
+                )}
+
+                {isLeadership && (selectedProposal.status === 'pending_supervisor' || selectedProposal.status === 'pending_administrator') && (
+                  <div className="studio-card" style={{ padding: '1rem 1.15rem', backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--accent-text)', fontSize: '0.88rem' }}>
+                      {selectedProposal.status === 'pending_supervisor' ? 'Stage 2: Awaiting NHS Supervisor Determination' : 'Stage 3: Awaiting Chapter Administrator Final Authorization'}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                      {selectedProposal.status === 'pending_supervisor'
+                        ? 'Student leadership has approved this proposal for Stage 2. Authorization is currently awaiting determination from NHS Supervisor.'
+                        : 'This proposal has passed Stage 1 and Stage 2 and is currently in Level 3 awaiting final executive sign-off from Chapter Administrator.'}
+                    </div>
+                  </div>
+                )}
+
+                {isSupervisor && selectedProposal.status === 'pending_administrator' && (
+                  <div className="studio-card" style={{ padding: '1rem 1.15rem', backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--accent-text)', fontSize: '0.88rem' }}>
+                      Stage 3: Forwarded to Chapter Administrator for Final Authorization
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                      NHS Supervisor authorization recorded. The proposal is currently under final check by the Chapter Administrator.
+                    </div>
                   </div>
                 )}
               </div>
-            )}
 
-            {/* Revision Feedback & Discussion Thread */}
-            <div style={{ marginTop: '2rem', borderTop: '1px solid var(--color-border)', paddingTop: '1.5rem' }}>
-              {(() => {
-                const displayComments = getDisplayComments(selectedProposal.comments);
-                return (
-                  <>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <MessageSquare size={16} color="var(--color-oxford)" />
-                        <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', color: 'var(--color-navy)', margin: '0' }}>
-                          Revision Feedback & Comments ({displayComments.length})
-                        </h3>
-                      </div>
-                      {isLeadership && (
-                        <span style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
-                          Moderator Mode: You may remove any comment, and edit your own comments.
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Comments list */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1rem' }}>
-                      {displayComments.length === 0 ? (
-                        <div style={{ padding: '1rem', textAlign: 'center', backgroundColor: '#F8FAFC', border: '1px dashed var(--color-border)', color: 'var(--color-text-muted)', fontSize: '0.8rem' }}>
-                          No feedback comments posted yet. Add instructions or required modifications below.
-                        </div>
-                      ) : (
-                        displayComments.map((c, idx) => {
-                          const cDate = c.created_at ? new Date(c.created_at) : null;
-                          const cDateFormatted = cDate && !isNaN(cDate.getTime())
-                            ? `${cDate.toLocaleDateString()} ${cDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                            : '';
-                          const isOwn = canEditComment(c, user);
-                          const canRemove = canDeleteComment(c, user, isLeadership);
-                          const isEditingThis = editingCommentId === c.id;
-                          const isDeletingThis = deletingCommentId === c.id;
-
-                          return (
-                            <div
-                              key={c.id || `comment-${idx}`}
-                              style={{
-                                padding: '0.85rem 1rem',
-                                backgroundColor: '#FFFFFF',
-                                border: '1px solid var(--color-border)',
-                                borderLeft:
-                                  c.author_role === 'administrator'
-                                    ? '3px solid #4338CA'
-                                    : c.author_role === 'supervisor'
-                                    ? '3px solid #0284C7'
-                                    : c.author_role === 'leadership'
-                                    ? '3px solid var(--color-oxford)'
-                                    : '1px solid var(--color-border)',
-                              }}
-                            >
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                  <strong style={{ fontSize: '0.82rem', color: 'var(--color-navy)' }}>{c.author_name || 'Reviewer'}</strong>
-                                  {c.author_role && (
-                                    <span
-                                      className="grade-badge"
-                                      style={{
-                                        textTransform: 'capitalize',
-                                        fontSize: '0.65rem',
-                                        backgroundColor:
-                                          c.author_role === 'administrator'
-                                            ? '#EEF2FF'
-                                            : c.author_role === 'supervisor'
-                                            ? '#E0F2FE'
-                                            : c.author_role === 'leadership'
-                                            ? '#FEF3C7'
-                                            : undefined,
-                                        color:
-                                          c.author_role === 'administrator'
-                                            ? '#4338CA'
-                                            : c.author_role === 'supervisor'
-                                            ? '#0369A1'
-                                            : c.author_role === 'leadership'
-                                            ? '#92400E'
-                                            : undefined,
-                                        borderColor:
-                                          c.author_role === 'administrator'
-                                            ? '#C7D2FE'
-                                            : c.author_role === 'supervisor'
-                                            ? '#BAE6FD'
-                                            : c.author_role === 'leadership'
-                                            ? '#FDE68A'
-                                            : undefined,
-                                      }}
-                                    >
-                                      {c.author_role === 'administrator' ? 'Administrator' : c.author_role}
-                                    </span>
-                                  )}
-                                </div>
-
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                  {cDateFormatted && (
-                                    <span style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>
-                                      {cDateFormatted}
-                                      {c.updated_at ? ' (edited)' : ''}
-                                    </span>
-                                  )}
-
-                                  {isOwn && !isEditingThis && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setEditingCommentId(c.id);
-                                        setEditingCommentText(c.content);
-                                      }}
-                                      style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '3px',
-                                        fontSize: '0.68rem',
-                                        fontWeight: 600,
-                                        padding: '0.12rem 0.4rem',
-                                        backgroundColor: '#FFFFFF',
-                                        color: 'var(--color-navy)',
-                                        border: '1px solid var(--color-border)',
-                                        borderRadius: '3px',
-                                        cursor: 'pointer',
-                                      }}
-                                      title="Modify your comment"
-                                    >
-                                      <Edit3 size={10} /> Edit
-                                    </button>
-                                  )}
-
-                                  {canRemove && !isEditingThis && (
-                                    <button
-                                      type="button"
-                                      disabled={isDeletingThis}
-                                      onClick={() => handleDeleteComment(c)}
-                                      style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '3px',
-                                        fontSize: '0.68rem',
-                                        fontWeight: 600,
-                                        padding: '0.12rem 0.4rem',
-                                        backgroundColor: '#FFFFFF',
-                                        color: 'var(--color-terracotta)',
-                                        border: '1px solid #FECACA',
-                                        borderRadius: '3px',
-                                        cursor: isDeletingThis ? 'not-allowed' : 'pointer',
-                                      }}
-                                      title={isOwn ? 'Delete your comment' : 'Moderator: Remove this comment'}
-                                    >
-                                      <Trash2 size={10} /> {isDeletingThis ? 'Removing...' : isOwn ? 'Delete' : 'Remove'}
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-
-                              {isEditingThis ? (
-                                <div style={{ marginTop: '0.45rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                                  <textarea
-                                    rows={2}
-                                    value={editingCommentText}
-                                    onChange={(e) => setEditingCommentText(e.target.value)}
-                                    style={{
-                                      width: '100%',
-                                      padding: '0.45rem 0.65rem',
-                                      border: '1px solid var(--color-oxford)',
-                                      fontSize: '0.82rem',
-                                      backgroundColor: '#FFFFFF',
-                                      resize: 'vertical',
-                                    }}
-                                  />
-                                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.4rem' }}>
-                                    <button
-                                      type="button"
-                                      className="btn-secondary"
-                                      style={{ fontSize: '0.72rem', padding: '0.25rem 0.6rem' }}
-                                      onClick={() => {
-                                        setEditingCommentId(null);
-                                        setEditingCommentText('');
-                                      }}
-                                    >
-                                      Cancel
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn-primary"
-                                      disabled={savingCommentEdit || !editingCommentText.trim()}
-                                      style={{ fontSize: '0.72rem', padding: '0.25rem 0.7rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                      onClick={() => handleSaveEditComment(c)}
-                                    >
-                                      <Save size={11} /> {savingCommentEdit ? 'Saving...' : 'Save Changes'}
-                                    </button>
-                                  </div>
-                                </div>
-                              ) : (
-                                <p style={{ margin: '0', fontSize: '0.82rem', lineHeight: '1.5', color: 'var(--color-text-primary)', whiteSpace: 'pre-wrap' }}>
-                                  {c.content}
-                                </p>
-                              )}
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </>
-                );
-              })()}
-
-              {/* Add comment input */}
-              <form onSubmit={handleAddComment} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <textarea
-                  rows={2}
-                  placeholder="Post comment or revision instruction for student..."
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.82rem' }}
-                />
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <button
-                    type="submit"
-                    className="btn-secondary"
-                    disabled={submittingComment || !commentText.trim()}
-                    style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                  >
-                    <Send size={12} /> {submittingComment ? 'Posting...' : 'Post Comment'}
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            {/* Informative banner for Supervisor on Stage 1 proposal */}
-            {isSupervisor && selectedProposal.status === 'pending_leadership' && (
-              <div style={{ marginTop: '1.5rem', padding: '1rem 1.25rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', borderRadius: '8px' }}>
-                <div style={{ fontWeight: 600, color: 'var(--color-navy)', fontSize: '0.88rem' }}>
-                  Stage 1: Awaiting Chapter Leadership Determination
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-                  This proposal is currently in the first review stage conducted by student chapter leadership. Once approved by leadership, it will advance to Stage 2 for your faculty determination.
-                </div>
-              </div>
-            )}
-
-            {/* Informative banner for Administrator on Stage 1 or Stage 2 proposal */}
-            {isAdministrator && (selectedProposal.status === 'pending_leadership' || selectedProposal.status === 'pending_supervisor') && (
-              <div style={{ marginTop: '1.5rem', padding: '1rem 1.25rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', borderRadius: '8px' }}>
-                <div style={{ fontWeight: 600, color: 'var(--color-navy)', fontSize: '0.88rem' }}>
-                  Awaiting Prior Round Approvals (Stage {selectedProposal.status === 'pending_leadership' ? '1: Leadership' : '2: NHS Supervisor'})
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-                  As Chapter Administrator, your final authorization unlocks once the proposal passes Stage 1 (Leadership) and Stage 2 (NHS Supervisor). You will receive an automated alert when it enters Level 3.
-                </div>
-              </div>
-            )}
-
-            {/* Informative banner for Leadership on Stage 2 or Stage 3 proposal */}
-            {isLeadership && (selectedProposal.status === 'pending_supervisor' || selectedProposal.status === 'pending_administrator') && (
-              <div style={{ marginTop: '1.5rem', padding: '1rem 1.25rem', backgroundColor: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '8px' }}>
-                <div style={{ fontWeight: 600, color: 'var(--color-navy)', fontSize: '0.88rem' }}>
-                  {selectedProposal.status === 'pending_supervisor' ? 'Stage 2: Awaiting NHS Supervisor Determination' : 'Stage 3: Awaiting Chapter Administrator Final Authorization'}
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-                  {selectedProposal.status === 'pending_supervisor'
-                    ? 'Student leadership has approved this proposal for Stage 2. Authorization is currently awaiting determination from NHS Supervisor Laura Hayes.'
-                    : 'This proposal has passed Stage 1 and Stage 2 and is currently in Level 3 awaiting final executive sign-off from Chapter Administrator.'}
-                </div>
-              </div>
-            )}
-
-            {/* Informative banner for Supervisor on Stage 3 proposal */}
-            {isSupervisor && selectedProposal.status === 'pending_administrator' && (
-              <div style={{ marginTop: '1.5rem', padding: '1rem 1.25rem', backgroundColor: '#F5F3FF', border: '1px solid #DDD6FE', borderRadius: '8px' }}>
-                <div style={{ fontWeight: 600, color: '#5B21B6', fontSize: '0.88rem' }}>
-                  Stage 3: Forwarded to Chapter Administrator for Final Authorization
-                </div>
-                <div style={{ fontSize: '0.8rem', color: '#4C1D95', marginTop: '0.25rem' }}>
-                  NHS Supervisor authorization recorded. The proposal is currently under final check by the Chapter Administrator.
-                </div>
-              </div>
-            )}
-
-            {/* Active Decision Controls */}
-            {((isLeadership && selectedProposal.status === 'pending_leadership') ||
-              (isSupervisor && selectedProposal.status === 'pending_supervisor') ||
-              (isAdministrator && selectedProposal.status === 'pending_administrator')) && (
-              <div style={{ marginTop: '2rem', padding: '1.5rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)' }}>
-                <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', color: 'var(--color-navy)', margin: '0 0 0.5rem' }}>
-                  {isLeadership
-                    ? 'Stage 1 Leadership Determination (First Round)'
-                    : isSupervisor
-                    ? 'Stage 2 NHS Supervisor Determination (Second Round)'
-                    : 'Stage 3 Executive Administrator Determination (Final Authorization)'}
-                </h3>
-                <textarea
-                  rows={2}
-                  placeholder={
-                    isAdministrator
-                      ? 'Enter executive administrative notes, compliance check, or sign-off remarks...'
-                      : isSupervisor
-                      ? 'Enter faculty guidance, venue/date approval, or review notes...'
-                      : 'Optional review feedback, notes, or required revisions...'
-                  }
-                  value={decisionNotes}
-                  onChange={(e) => setDecisionNotes(e.target.value)}
-                  style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem', outline: 'none', marginBottom: '1rem', backgroundColor: '#FFFFFF' }}
-                />
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-                  <button
-                    className="btn-secondary"
-                    style={{ borderColor: 'var(--color-terracotta)', color: 'var(--color-terracotta)' }}
-                    disabled={actionLoading}
-                    onClick={() => handleDecision('rejected')}
-                  >
-                    <XCircle size={14} /> Reject Proposal
-                  </button>
-                  <button
-                    className="btn-primary"
-                    disabled={actionLoading}
-                    onClick={() => handleDecision('approved')}
-                    style={isAdministrator ? { backgroundColor: '#4338CA' } : undefined}
-                  >
-                    <CheckCircle2 size={14} />
-                    {isLeadership
-                      ? 'Approve for Stage 2 (Supervisor)'
-                      : isSupervisor
-                      ? 'Approve for Stage 3 (Administrator)'
-                      : 'Grant Final Chapter Approval'}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div style={{ marginTop: '1.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--color-border)', paddingTop: '1rem' }}>
-              {isLeadership && selectedProposal.status !== 'approved' && selectedProposal.status !== 'completed' ? (
-                <button
-                  type="button"
-                  className="btn-inspect"
-                  style={{ color: 'var(--color-terracotta)', borderColor: 'var(--color-terracotta)', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                  onClick={() => handleDeleteProposal(selectedProposal)}
+              {/* Sticky Floating Bottom Decision Dock */}
+              {canActOnSelected && (
+                <div
+                  style={{
+                    position: 'sticky',
+                    bottom: 0,
+                    padding: '1.15rem 1.75rem',
+                    backgroundColor: 'var(--bg-glass)',
+                    backdropFilter: 'blur(16px)',
+                    WebkitBackdropFilter: 'blur(16px)',
+                    borderTop: '1px solid var(--border-strong)',
+                  }}
                 >
-                  <Trash2 size={13} /> Delete Proposal
-                </button>
-              ) : (
-                <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
-                  {selectedProposal.status === 'approved' || selectedProposal.status === 'completed'
-                    ? 'Approved projects cannot be deleted.'
-                    : ''}
+                  <div className="studio-eyebrow" style={{ marginBottom: '0.45rem', color: 'var(--accent-text)' }}>
+                    {isLeadership
+                      ? 'Stage 1 Leadership Determination (First Round)'
+                      : isSupervisor
+                      ? 'Stage 2 NHS Supervisor Determination (Second Round)'
+                      : 'Stage 3 Executive Administrator Determination (Final Authorization)'}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    <textarea
+                      rows={2}
+                      className="studio-input"
+                      placeholder={
+                        isAdministrator
+                          ? 'Enter executive administrative notes, compliance check, or sign-off remarks...'
+                          : isSupervisor
+                          ? 'Enter NHS Supervisor guidance, venue/date check, or review notes...'
+                          : 'Optional review feedback, notes, or required revisions...'
+                      }
+                      value={decisionNotes}
+                      onChange={(e) => setDecisionNotes(e.target.value)}
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="studio-btn-danger"
+                        disabled={actionLoading}
+                        onClick={() => handleDecision('rejected')}
+                      >
+                        <XCircle size={14} /> Reject Proposal
+                      </button>
+                      <button
+                        type="button"
+                        className="studio-btn-primary"
+                        disabled={actionLoading}
+                        onClick={() => handleDecision('approved')}
+                      >
+                        <CheckCircle2 size={14} />
+                        {isLeadership
+                          ? 'Approve for Stage 2 (NHS Supervisor)'
+                          : isSupervisor
+                          ? 'Approve for Stage 3 (Administrator)'
+                          : 'Grant Final Chapter Approval'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
-
-              <button className="btn-secondary" onClick={() => setSelectedProposal(null)}>
-                Close
-              </button>
             </div>
-          </div>
-        </div>
-      )}
+          )}
+        </section>
+      </div>
 
       {/* Level 3 DDL SQL Migration Modal for Superadmin / Leadership */}
       {showMigrationModal && (
-        <div className="drawer-backdrop" onClick={() => setShowMigrationModal(false)}>
+        <div className="studio-modal-backdrop" onClick={() => setShowMigrationModal(false)}>
           <div
-            className="sharp-card"
+            className="studio-modal"
             style={{
               maxWidth: '680px',
-              width: '90%',
-              margin: 'auto',
-              backgroundColor: '#FFFFFF',
-              padding: '2rem',
-              position: 'relative',
-              borderRadius: '8px',
               maxHeight: '90vh',
               overflowY: 'auto',
+              position: 'relative',
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <button
+              type="button"
               onClick={() => setShowMigrationModal(false)}
-              style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}
+              className="studio-btn-ghost"
+              style={{ position: 'absolute', top: '1rem', right: '1rem', padding: '0.35rem', borderRadius: '9999px' }}
+              aria-label="Close SQL modal"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-              <div style={{ padding: '0.6rem', backgroundColor: '#EEF2FF', borderRadius: '8px', color: '#4338CA' }}>
-                <ShieldCheck size={24} />
+              <div
+                style={{
+                  width: '42px',
+                  height: '42px',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--accent-soft)',
+                  border: '1px solid var(--accent-border)',
+                  color: 'var(--accent-text)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <ShieldCheck size={20} />
               </div>
               <div>
-                <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem', color: 'var(--color-navy)', margin: 0 }}>
+                <h3 className="font-display" style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                   Level 3 Administrator Review Migration
                 </h3>
-                <p style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', margin: '0.2rem 0 0' }}>
-                  PostgreSQL check constraint & RLS policy update for Supabase
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0' }}>
+                  PostgreSQL check constraint &amp; RLS policy update for Supabase
                 </p>
               </div>
             </div>
 
-            <p style={{ fontSize: '0.85rem', color: 'var(--color-text-main)', lineHeight: '1.5', margin: '0 0 1rem' }}>
-              To enable the full 3-stage lifecycle (Leadership &rarr; Faculty Supervisor &rarr; Administrator), run this script in your Supabase SQL Editor.
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', lineHeight: 1.55, margin: '0 0 1rem' }}>
+              To enable the full 3-stage lifecycle (Leadership &rarr; NHS Supervisor &rarr; Administrator), run this script in your Supabase SQL Editor.
               <em> Note: The portal includes automatic self-healing fallback so supervisor approvals remain 100% operational in the meantime.</em>
             </p>
 
-            <div style={{ backgroundColor: '#0F172A', color: '#F8FAFC', padding: '1rem', borderRadius: '6px', fontFamily: 'monospace', fontSize: '0.78rem', position: 'relative', marginBottom: '1.25rem', overflowX: 'auto', whiteSpace: 'pre' }}>
+            <div
+              className="studio-well font-mono"
+              style={{
+                padding: '1rem',
+                fontSize: '0.75rem',
+                position: 'relative',
+                marginBottom: '1.15rem',
+                overflowX: 'auto',
+                whiteSpace: 'pre',
+                color: 'var(--text-primary)',
+              }}
+            >
               {`-- Extend status constraint for 3 stages
 ALTER TABLE public.project_proposals DROP CONSTRAINT IF EXISTS project_proposals_status_check;
 ALTER TABLE public.project_proposals ADD CONSTRAINT project_proposals_status_check CHECK (
@@ -1585,6 +1562,7 @@ CREATE POLICY "Proposals update" ON public.project_proposals FOR UPDATE USING (
 );`}
               <button
                 type="button"
+                className={copiedSql ? 'studio-btn-primary' : 'studio-btn-secondary'}
                 onClick={() => {
                   const sqlText = `-- Extend status constraint for 3 stages
 ALTER TABLE public.project_proposals DROP CONSTRAINT IF EXISTS project_proposals_status_check;
@@ -1635,25 +1613,17 @@ CREATE POLICY "Proposals update" ON public.project_proposals FOR UPDATE USING (
                   float: 'right',
                   top: '0.5rem',
                   right: '0.5rem',
-                  backgroundColor: copiedSql ? '#10B981' : '#334155',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '4px',
-                  padding: '0.35rem 0.65rem',
-                  fontSize: '0.75rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
+                  fontSize: '0.74rem',
+                  padding: '0.32rem 0.65rem',
                 }}
               >
-                {copiedSql ? <Check size={14} /> : <Copy size={14} />}
+                {copiedSql ? <Check size={13} /> : <Copy size={13} />}
                 <span>{copiedSql ? 'Copied SQL!' : 'Copy SQL'}</span>
               </button>
             </div>
 
-            <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', lineHeight: '1.5', marginBottom: '1.5rem', backgroundColor: '#F8FAFC', padding: '0.85rem', border: '1px solid var(--color-border)', borderRadius: '4px' }}>
-              <strong>Execution Steps:</strong>
+            <div className="studio-well" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.55, marginBottom: '1.25rem', padding: '0.9rem 1rem' }}>
+              <strong style={{ color: 'var(--text-primary)' }}>Execution Steps:</strong>
               <ol style={{ margin: '0.4rem 0 0 1.25rem', padding: 0 }}>
                 <li>Open your <strong>Supabase Dashboard &rarr; SQL Editor</strong>.</li>
                 <li>Paste the copied script (or run <code>supabase_stage2_stage3_migration.sql</code>) and click <strong>Run</strong>.</li>
@@ -1661,19 +1631,14 @@ CREATE POLICY "Proposals update" ON public.project_proposals FOR UPDATE USING (
               </ol>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setShowMigrationModal(false)}
-              >
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="button" className="studio-btn-secondary" onClick={() => setShowMigrationModal(false)}>
                 Close
               </button>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 };

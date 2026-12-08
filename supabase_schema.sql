@@ -329,9 +329,14 @@ create policy "Proposals insert active members" on public.project_proposals for 
   )
 );
 
--- Creator can update before approval or mark completed; Leadership, Supervisor & Administrator can update review fields
+-- Creator, co-leader, or Leadership, Supervisor & Administrator can update proposals
 create policy "Proposals update" on public.project_proposals for update using (
   creator_id = auth.uid()
+  or lower(coalesce(creator_email, '')) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  or exists (
+    select 1 from unnest(coalesce(co_leader_emails, array[]::text[])) as e
+    where lower(e) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  )
   or exists (
     select 1 from public.profiles
     where profiles.id = auth.uid() and profiles.role in ('leadership', 'supervisor', 'administrator')

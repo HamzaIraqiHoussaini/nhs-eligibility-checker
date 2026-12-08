@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import type { Profile, ProbationReason, Semester } from '../../types/nhs';
 import { MemberProfileDrawer } from './MemberProfileDrawer';
+import { StudioHeader, StatusPill, EmptyCanvas } from '../ui/StudioPrimitives';
 import { Search, AlertTriangle, CheckCircle2, ShieldAlert, UserCheck, UserX, Eye, Trash2, Award, X, ShieldCheck, RotateCcw, Users, Plus, Minus } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useChapterRules } from '../../hooks/useChapterRules';
@@ -502,182 +503,143 @@ export const MemberRosterManager: React.FC = () => {
   );
 
   return (
-    <div style={{ maxWidth: '1280px', width: '100%', margin: '0 auto', padding: '1.5rem 0 3rem' }}>
-      
-      {/* Header */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <div style={{ fontSize: '0.78rem', color: 'var(--color-gold-text)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>
-          CAS NHS Chapter
-        </div>
-        <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.4rem', color: 'var(--color-navy)', margin: 0 }}>
-          Chapter Members & Standing
-        </h1>
-        <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.92rem', marginTop: '0.35rem' }}>
-          Review active chapter members, standing, semester participation quotas, and account status.
-          {!isLeadership && ' (Note: Standing modifications are restricted to Leadership accounts)'}
-        </p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem', paddingBottom: '2.5rem' }}>
+      {!isLeadership && (
+        <StudioHeader
+          eyebrow="CAS NHS Chapter · Roster & Standing"
+          title="Chapter Members & Standing"
+          subtitle="Review active chapter members, standing, semester participation quotas, and account status. Standing modifications are restricted to Leadership accounts."
+        />
+      )}
+
+      {/* Chapter Telemetry Snapshot Strip */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gap: '0.85rem',
+        }}
+      >
+        {[
+          {
+            filter: 'all' as const,
+            label: 'Active Roster',
+            value: activeMembersCount,
+            sub: 'Inducted chapter members',
+            color: 'var(--text-primary)',
+            icon: <Users size={15} color="var(--accent)" />,
+            title: 'Filter all active inducted members',
+          },
+          {
+            filter: 'active_week' as const,
+            label: 'Active This Week',
+            value: activeWeekCount,
+            sub: 'Logged in ≤ 7 days ago',
+            color: 'var(--sig-emerald-text)',
+            icon: null,
+            title: 'Filter members who signed in over the past 7 days',
+          },
+          {
+            filter: 'inactive_telemetry' as const,
+            label: 'Dormant / Inactive',
+            value: inactiveTelemetryCount,
+            sub: 'No login > 14 days',
+            color: 'var(--sig-amber-text)',
+            icon: null,
+            title: 'Filter members with no logins in the past 14 days',
+          },
+          {
+            filter: 'never_logged_in' as const,
+            label: 'Never Logged In',
+            value: neverLoggedInCount,
+            sub: 'Awaiting portal onboarding',
+            color: 'var(--sig-rose-text)',
+            icon: null,
+            title: 'Filter members who have never signed in',
+          },
+        ].map((kpi) => {
+          const isActive = statusFilter === kpi.filter;
+          return (
+            <button
+              key={kpi.filter}
+              type="button"
+              onClick={() => setStatusFilter(kpi.filter)}
+              title={kpi.title}
+              className="studio-card"
+              style={{
+                textAlign: 'left',
+                padding: '1.1rem 1.25rem',
+                borderColor: isActive ? 'var(--accent)' : 'var(--border-subtle)',
+                backgroundColor: isActive ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
+                <span className="studio-label" style={{ color: kpi.filter === 'all' ? 'var(--text-muted)' : kpi.color }}>
+                  {kpi.label}
+                </span>
+                {kpi.icon}
+              </div>
+              <div className="font-display tabular-nums" style={{ fontSize: '2rem', fontWeight: 700, color: kpi.color, lineHeight: 1.05 }}>
+                {kpi.value}
+              </div>
+              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
+                {kpi.sub}
+              </div>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Chapter Telemetry Snapshot Strip (Stitch Editorial Hairline Grid) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-surface-container-highest divide-y sm:divide-y-0 sm:divide-x divide-surface-container-highest bg-surface-container-lowest mb-7">
-        <div
-          onClick={() => setStatusFilter('all')}
-          className={`p-5 cursor-pointer transition-colors ${
-            statusFilter === 'all' ? 'bg-surface' : 'hover:bg-surface/60'
-          }`}
-          title="Filter all active inducted members"
-        >
-          <div className="flex justify-between items-center mb-1">
-            <span className="font-label-sm text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold">
-              Active Roster
-            </span>
-            <Users size={15} className="text-primary" />
-          </div>
-          <div className="font-display text-3xl text-primary font-normal">
-            {activeMembersCount}
-          </div>
-          <div className="text-xs text-on-surface-variant mt-1">
-            Inducted chapter members
-          </div>
-        </div>
-
-        <div
-          onClick={() => setStatusFilter('active_week')}
-          className={`p-5 cursor-pointer transition-colors ${
-            statusFilter === 'active_week' ? 'bg-surface' : 'hover:bg-surface/60'
-          }`}
-          title="Filter members who signed in over the past 7 days"
-        >
-          <div className="mb-1">
-            <span className="font-label-sm text-[11px] uppercase tracking-wider text-[#1E5631] font-semibold">
-              Active This Week
-            </span>
-          </div>
-          <div className="font-display text-3xl text-[#1E5631] font-normal">
-            {activeWeekCount}
-          </div>
-          <div className="text-xs text-on-surface-variant mt-1">
-            Logged in &le; 7 days ago
-          </div>
-        </div>
-
-        <div
-          onClick={() => setStatusFilter('inactive_telemetry')}
-          className={`p-5 cursor-pointer transition-colors ${
-            statusFilter === 'inactive_telemetry' ? 'bg-surface' : 'hover:bg-surface/60'
-          }`}
-          title="Filter members with no logins in the past 14 days"
-        >
-          <div className="mb-1">
-            <span className="font-label-sm text-[11px] uppercase tracking-wider text-secondary font-semibold">
-              Dormant / Inactive
-            </span>
-          </div>
-          <div className="font-display text-3xl text-secondary font-normal">
-            {inactiveTelemetryCount}
-          </div>
-          <div className="text-xs text-on-surface-variant mt-1">
-            No login &gt; 14 days
-          </div>
-        </div>
-
-        <div
-          onClick={() => setStatusFilter('never_logged_in')}
-          className={`p-5 cursor-pointer transition-colors ${
-            statusFilter === 'never_logged_in' ? 'bg-surface' : 'hover:bg-surface/60'
-          }`}
-          title="Filter members who have never signed in"
-        >
-          <div className="mb-1">
-            <span className="font-label-sm text-[11px] uppercase tracking-wider text-error font-semibold">
-              Never Logged In
-            </span>
-          </div>
-          <div className="font-display text-3xl text-error font-normal">
-            {neverLoggedInCount}
-          </div>
-          <div className="text-xs text-on-surface-variant mt-1">
-            Awaiting portal onboarding
-          </div>
-        </div>
-      </div>
-
-      {/* Toolbar */}
-      <div className="table-toolbar">
-        <div className="filter-group">
-          <button
-            className={`filter-chip ${statusFilter === 'all' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('all')}
-          >
-            All Active ({activeMembersCount})
-          </button>
-          <button
-            className={`filter-chip ${statusFilter === 'good' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('good')}
-          >
-            Good Standing ({members.filter((m) => !m.is_on_probation && !isRestrictedMember(m) && !isGraduatedMember(m)).length})
-          </button>
-          <button
-            className={`filter-chip ${statusFilter === 'probation' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('probation')}
-          >
-            On Probation ({members.filter((m) => m.is_on_probation && !isRestrictedMember(m) && !isGraduatedMember(m)).length})
-          </button>
-          <button
-            className={`filter-chip ${statusFilter === 'quota_deficit' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('quota_deficit')}
-            title="Members who have not led 1 project and volunteered twice this semester"
-          >
-            Needs Activity ({deficitCount})
-          </button>
-          <button
-            className={`filter-chip ${statusFilter === 'active_week' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('active_week')}
-          >
-            Active This Week ({activeWeekCount})
-          </button>
-          <button
-            className={`filter-chip ${statusFilter === 'inactive_telemetry' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('inactive_telemetry')}
-          >
-            Inactive &gt;14d ({inactiveTelemetryCount})
-          </button>
-          <button
-            className={`filter-chip ${statusFilter === 'never_logged_in' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('never_logged_in')}
-          >
-            Never Logged In ({neverLoggedInCount})
-          </button>
-          <button
-            className={`filter-chip ${statusFilter === 'graduates' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('graduates')}
-          >
-            Alumni & Graduates ({graduatesCount})
-          </button>
-          <button
-            className={`filter-chip ${statusFilter === 'restricted' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('restricted')}
-          >
-            Dismissed / Restricted ({members.filter((m) => isRestrictedMember(m)).length})
-          </button>
+      {/* Toolbar: Filter Pills + Search */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', flex: '1 1 500px' }}>
+          {(
+            [
+              { id: 'all', label: `All Active (${activeMembersCount})` },
+              { id: 'good', label: `Good Standing (${members.filter((m) => !m.is_on_probation && !isRestrictedMember(m) && !isGraduatedMember(m)).length})` },
+              { id: 'probation', label: `On Probation (${members.filter((m) => m.is_on_probation && !isRestrictedMember(m) && !isGraduatedMember(m)).length})` },
+              { id: 'quota_deficit', label: `Needs Activity (${deficitCount})`, title: 'Members who have not led 1 project and volunteered twice this semester' },
+              { id: 'active_week', label: `Active This Week (${activeWeekCount})` },
+              { id: 'inactive_telemetry', label: `Inactive >14d (${inactiveTelemetryCount})` },
+              { id: 'never_logged_in', label: `Never Logged In (${neverLoggedInCount})` },
+              { id: 'graduates', label: `Alumni & Graduates (${graduatesCount})` },
+              { id: 'restricted', label: `Dismissed / Restricted (${members.filter((m) => isRestrictedMember(m)).length})` },
+            ] as const
+          ).map((f) => {
+            const active = statusFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                title={'title' in f ? f.title : undefined}
+                onClick={() => setStatusFilter(f.id)}
+                style={{
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  padding: '0.35rem 0.78rem',
+                  borderRadius: '9999px',
+                  border: '1px solid',
+                  borderColor: active ? 'var(--accent-border)' : 'var(--border-subtle)',
+                  backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-well)',
+                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  transition: 'all 0.14s ease',
+                }}
+              >
+                {f.label}
+              </button>
+            );
+          })}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              backgroundColor: '#FFFFFF',
-              border: '1px solid var(--color-border)',
-              padding: '0.42rem 0.85rem',
-              boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-              width: '280px',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <Search size={15} color="var(--color-text-muted)" style={{ marginRight: '0.5rem', flexShrink: 0 }} />
+          <div style={{ position: 'relative', width: '260px' }}>
+            <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)' }} />
             <input
               type="text"
+              className="studio-input"
               placeholder="Search member by name or email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -687,16 +649,7 @@ export const MemberRosterManager: React.FC = () => {
                   handleImmediateSearch();
                 }
               }}
-              style={{
-                border: 'none',
-                outline: 'none',
-                padding: 0,
-                width: '100%',
-                fontSize: '0.84rem',
-                backgroundColor: 'transparent',
-                color: 'var(--color-navy)',
-                fontFamily: 'var(--font-sans)',
-              }}
+              style={{ paddingLeft: '2.15rem', paddingRight: searchQuery ? '2rem' : undefined }}
             />
             {searchQuery && (
               <button
@@ -706,12 +659,15 @@ export const MemberRosterManager: React.FC = () => {
                   setAppliedQuery('');
                 }}
                 style={{
+                  position: 'absolute',
+                  right: '0.65rem',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
                   background: 'transparent',
                   border: 'none',
                   cursor: 'pointer',
                   padding: 0,
-                  marginLeft: '0.35rem',
-                  color: 'var(--color-text-muted)',
+                  color: 'var(--text-muted)',
                   display: 'flex',
                   alignItems: 'center',
                 }}
@@ -724,15 +680,9 @@ export const MemberRosterManager: React.FC = () => {
 
           <button
             type="button"
-            className="btn-primary"
+            className="studio-btn-primary"
             onClick={handleImmediateSearch}
-            style={{
-              fontSize: '0.82rem',
-              padding: '0.45rem 0.95rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-            }}
+            style={{ fontSize: '0.82rem', padding: '0.5rem 0.95rem' }}
           >
             <Search size={13} />
             <span>Search</span>
@@ -741,14 +691,8 @@ export const MemberRosterManager: React.FC = () => {
           {(searchQuery || appliedQuery) && (
             <button
               type="button"
-              className="btn-secondary"
-              style={{
-                fontSize: '0.8rem',
-                padding: '0.45rem 0.75rem',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-              }}
+              className="studio-btn-secondary"
+              style={{ fontSize: '0.8rem', padding: '0.5rem 0.8rem' }}
               onClick={() => {
                 setSearchQuery('');
                 setAppliedQuery('');
@@ -761,9 +705,9 @@ export const MemberRosterManager: React.FC = () => {
       </div>
 
       {/* Roster Table */}
-      <div className="sharp-card" style={{ overflow: 'hidden' }}>
-        <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-          <table className="roster-table" style={{ width: '100%', minWidth: '1060px' }}>
+      <div className="studio-card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <table className="studio-table" style={{ width: '100%', minWidth: '1060px' }}>
             <thead>
               <tr>
                 <th style={{ minWidth: '180px' }}>Member</th>
@@ -778,18 +722,22 @@ export const MemberRosterManager: React.FC = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
                     Loading member roster...
                   </td>
                 </tr>
               ) : filteredMembers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>
-                    No members matched the filter.
+                  <td colSpan={7} style={{ padding: '2rem' }}>
+                    <EmptyCanvas
+                      icon={<Users size={24} />}
+                      title="No members matched"
+                      description="Try clearing the search query or selecting another filter pill."
+                    />
                   </td>
                 </tr>
               ) : (
-                filteredMembers.map(member => {
+                filteredMembers.map((member) => {
                   const part = participationMap[member.id] || {
                     ledCount: 0,
                     volCount: 0,
@@ -801,312 +749,319 @@ export const MemberRosterManager: React.FC = () => {
                   };
 
                   return (
-                <tr
-                  key={member.id}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setSelectedMember(member)}
-                >
-                  <td>
-                    <div className="student-name-cell">{member.full_name}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>{member.email}</div>
-                  </td>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    {member.role === 'supervisor' || member.role === 'past_supervisor' ? (
-                      <span style={{ color: 'var(--color-oxford)', fontWeight: 600, fontSize: '0.82rem' }}>
-                        Faculty Advisor
-                      </span>
-                    ) : isLeadership && !isRestrictedMember(member) && !isGraduatedMember(member) ? (
-                      <select
-                        value={member.grade_level || 11}
-                        onChange={(e) => handleUpdateGrade(member, Number(e.target.value))}
-                        style={{
-                          padding: '0.25rem 0.5rem',
-                          fontSize: '0.8rem',
-                          fontWeight: 600,
-                          color: 'var(--color-navy)',
-                          border: '1px solid var(--color-border)',
-                          borderRadius: '2px',
-                          backgroundColor: '#FFFFFF',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <option value={10}>Grade 10</option>
-                        <option value={11}>Grade 11</option>
-                        <option value={12}>Grade 12</option>
-                      </select>
-                    ) : (
-                      <span>Grade {member.grade_level || 11}</span>
-                    )}
-                  </td>
-                  <td>
-                    <span
-                      className="grade-badge"
-                      style={{
-                        textTransform: 'capitalize',
-                        backgroundColor: (member.role === 'graduate' || member.role === 'past_leadership')
-                          ? '#EDE9FE'
-                          : member.role === 'supervisor'
-                          ? '#EFF6FF'
-                          : undefined,
-                        color: (member.role === 'graduate' || member.role === 'past_leadership')
-                          ? '#6D28D9'
-                          : member.role === 'supervisor'
-                          ? 'var(--color-oxford)'
-                          : undefined,
-                      }}
+                    <tr
+                      key={member.id}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => setSelectedMember(member)}
                     >
-                      {member.role === 'past_leadership'
-                        ? 'Past Leadership'
-                        : member.role === 'supervisor'
-                        ? 'Supervisor (Faculty)'
-                        : member.role}
-                    </span>
-                  </td>
-                  <td>
-                    {member.role === 'supervisor' || member.role === 'past_supervisor' ? (
-                      <span className="status-pill" style={{ backgroundColor: '#EFF6FF', color: 'var(--color-navy)', border: '1px solid #BFDBFE' }}>
-                        <ShieldCheck size={12} /> Faculty Council
-                      </span>
-                    ) : member.role === 'past_leadership' ? (
-                      <span className="status-pill eligible" style={{ backgroundColor: '#EDE9FE', color: '#6D28D9', border: '1px solid #DDD6FE' }}>
-                        <Award size={12} /> Past Leadership
-                      </span>
-                    ) : member.role === 'graduate' || member.role === 'past_member' ? (
-                      <span className="status-pill eligible" style={{ backgroundColor: '#EDE9FE', color: '#6D28D9', border: '1px solid #DDD6FE' }}>
-                        <Award size={12} /> NHS Graduate
-                      </span>
-                    ) : member.is_restricted || member.role === 'kicked_out' ? (
-                      <div>
-                        <span className="status-pill ineligible">
-                          <ShieldAlert size={12} /> Dismissed / Restricted
-                        </span>
+                      <td>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{member.full_name}</div>
+                        <div className="font-mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{member.email}</div>
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        {member.role === 'supervisor' || member.role === 'past_supervisor' ? (
+                          <span style={{ color: 'var(--accent-text)', fontWeight: 600, fontSize: '0.82rem' }}>
+                            Faculty Advisor
+                          </span>
+                        ) : isLeadership && !isRestrictedMember(member) && !isGraduatedMember(member) ? (
+                          <select
+                            className="studio-input"
+                            value={member.grade_level || 11}
+                            onChange={(e) => handleUpdateGrade(member, Number(e.target.value))}
+                            style={{
+                              width: 'auto',
+                              padding: '0.28rem 0.55rem',
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <option value={10}>Grade 10</option>
+                            <option value={11}>Grade 11</option>
+                            <option value={12}>Grade 12</option>
+                          </select>
+                        ) : (
+                          <span>Grade {member.grade_level || 11}</span>
+                        )}
+                      </td>
+                      <td>
+                        <StatusPill
+                          tone={
+                            member.role === 'graduate' || member.role === 'past_leadership'
+                              ? 'cobalt'
+                              : member.role === 'supervisor'
+                              ? 'amber'
+                              : 'neutral'
+                          }
+                          style={{ textTransform: 'capitalize' }}
+                        >
+                          {member.role === 'past_leadership'
+                            ? 'Past Leadership'
+                            : member.role === 'supervisor'
+                            ? 'Supervisor (Faculty)'
+                            : member.role}
+                        </StatusPill>
+                      </td>
+                      <td>
+                        {member.role === 'supervisor' || member.role === 'past_supervisor' ? (
+                          <StatusPill tone="amber">
+                            <ShieldCheck size={11} /> Faculty Council
+                          </StatusPill>
+                        ) : member.role === 'past_leadership' ? (
+                          <StatusPill tone="cobalt">
+                            <Award size={11} /> Past Leadership
+                          </StatusPill>
+                        ) : member.role === 'graduate' || member.role === 'past_member' ? (
+                          <StatusPill tone="cobalt">
+                            <Award size={11} /> NHS Graduate
+                          </StatusPill>
+                        ) : member.is_restricted || member.role === 'kicked_out' ? (
+                          <div>
+                            <StatusPill tone="rose">
+                              <ShieldAlert size={11} /> Dismissed / Restricted
+                            </StatusPill>
+                            {(() => {
+                              const eligibility = getRestorationEligibility(member);
+                              return eligibility.canRestore ? (
+                                <div style={{ fontSize: '0.68rem', color: 'var(--accent-text)', marginTop: '3px', fontWeight: 600 }}>
+                                  Appeal: {eligibility.timeRemainingText}
+                                </div>
+                              ) : (
+                                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+                                  Appeal Window Expired (&gt;7d)
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        ) : member.is_on_probation ? (
+                          <StatusPill tone="amber" dot>
+                            <AlertTriangle size={11} /> Probation #{member.probation_count} ({member.probation_reason || 'quota'})
+                          </StatusPill>
+                        ) : (
+                          <StatusPill tone="emerald" dot>
+                            <CheckCircle2 size={11} /> Good Standing
+                          </StatusPill>
+                        )}
+                      </td>
+                      <td>
                         {(() => {
-                          const eligibility = getRestorationEligibility(member);
-                          return eligibility.canRestore ? (
-                            <div style={{ fontSize: '0.68rem', color: 'var(--color-oxford)', marginTop: '3px', fontWeight: 600 }}>
-                              Appeal: {eligibility.timeRemainingText}
-                            </div>
-                          ) : (
-                            <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', marginTop: '3px' }}>
-                              Appeal Window Expired (&gt;7d)
+                          const recency = getLoginRecency(member.last_login_at);
+                          const relTime = formatRelativeTime(member.last_login_at);
+                          const sessionCount = Number(member.login_count) || 0;
+                          const recencyCol =
+                            recency.recency === 'active'
+                              ? 'var(--sig-emerald-text)'
+                              : recency.recency === 'recent'
+                              ? 'var(--accent-text)'
+                              : recency.recency === 'dormant'
+                              ? 'var(--sig-amber-text)'
+                              : 'var(--sig-rose-text)';
+
+                          return (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                                <span
+                                  style={{
+                                    width: '7px',
+                                    height: '7px',
+                                    borderRadius: '50%',
+                                    backgroundColor: recencyCol,
+                                    display: 'inline-block',
+                                    flexShrink: 0,
+                                  }}
+                                />
+                                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                  {relTime}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                <span className="font-mono tabular-nums">{sessionCount} session{sessionCount === 1 ? '' : 's'}</span>
+                                <span>•</span>
+                                <span style={{ color: recencyCol, fontWeight: 500 }}>{recency.label}</span>
+                              </div>
                             </div>
                           );
                         })()}
-                      </div>
-                    ) : member.is_on_probation ? (
-                      <span className="status-pill" style={{ backgroundColor: '#FEF3C7', color: '#92400E' }}>
-                        <AlertTriangle size={12} /> Probation #{member.probation_count} ({member.probation_reason || 'quota'})
-                      </span>
-                    ) : (
-                      <span className="status-pill eligible">
-                        <CheckCircle2 size={12} /> Good Standing
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    {(() => {
-                      const recency = getLoginRecency(member.last_login_at);
-                      const relTime = formatRelativeTime(member.last_login_at);
-                      const sessionCount = Number(member.login_count) || 0;
-
-                      return (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <span
-                              style={{
-                                width: '7px',
-                                height: '7px',
-                                borderRadius: '50%',
-                                backgroundColor: recency.color,
-                                display: 'inline-block',
-                                flexShrink: 0,
-                              }}
-                            />
-                            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-navy)' }}>
-                              {relTime}
-                            </span>
-                          </div>
-                          <div style={{ fontSize: '0.70rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <span>{sessionCount} session{sessionCount === 1 ? '' : 's'}</span>
-                            <span>•</span>
-                            <span style={{ color: recency.color, fontWeight: 500 }}>{recency.label}</span>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </td>
-                  <td onClick={(e) => { if (isLeadership && member.role === 'member') e.stopPropagation(); }}>
-                    {member.role === 'supervisor' || member.role === 'past_supervisor' ? (
-                      <span style={{ fontSize: '0.75rem', color: 'var(--color-oxford)', fontWeight: 600 }}>Faculty Advisor (Exempt)</span>
-                    ) : isGraduatedMember(member) ? (
-                      <span style={{ fontSize: '0.75rem', color: '#6D28D9', fontWeight: 600 }}>Graduated (Exempt)</span>
-                    ) : member.role === 'leadership' ? (
-                      <span style={{ fontSize: '0.75rem', color: 'var(--color-oxford)', fontWeight: 600 }}>Exempt (Leadership)</span>
-                    ) : isRestrictedMember(member) ? (
-                      <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>—</span>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', alignItems: 'flex-start' }}>
-                        {(rules.no_projects_led_required && rules.no_volunteering_required) ? (
-                          <span className="status-pill eligible" style={{ fontSize: '0.68rem', padding: '0.2rem 0.55rem' }}>
-                            <CheckCircle2 size={11} /> Waived (Quota Exempt)
-                          </span>
-                        ) : part.meetsQuota ? (
-                          <span className="status-pill eligible" style={{ fontSize: '0.68rem', padding: '0.2rem 0.55rem' }}>
-                            <CheckCircle2 size={11} /> Met ({rules.no_projects_led_required ? 'Waived' : `${part.ledCount}L`} • {rules.no_volunteering_required ? 'Waived' : `${part.volCount}V`})
-                          </span>
+                      </td>
+                      <td onClick={(e) => { if (isLeadership && member.role === 'member') e.stopPropagation(); }}>
+                        {member.role === 'supervisor' || member.role === 'past_supervisor' ? (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--accent-text)', fontWeight: 600 }}>Faculty Advisor (Exempt)</span>
+                        ) : isGraduatedMember(member) ? (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--accent-text)', fontWeight: 600 }}>Graduated (Exempt)</span>
+                        ) : member.role === 'leadership' ? (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--accent-text)', fontWeight: 600 }}>Exempt (Leadership)</span>
+                        ) : isRestrictedMember(member) ? (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>—</span>
                         ) : (
-                          <span className="status-pill" style={{ backgroundColor: '#FEF3C7', color: '#92400E', fontSize: '0.68rem', padding: '0.2rem 0.55rem' }} title={`Must lead >= ${rules.required_projects_led} project(s) and volunteer in >= ${rules.required_volunteering} initiative(s) per semester`}>
-                            <AlertTriangle size={11} /> Deficit ({rules.no_projects_led_required ? 'Waived' : `${part.ledCount}/${rules.required_projects_led}L`} • {rules.no_volunteering_required ? 'Waived' : `${part.volCount}/${rules.required_volunteering}V`})
-                          </span>
-                        )}
-
-                        {isLeadership && (
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.68rem', color: 'var(--color-navy)' }}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.18rem' }} title="Arrange Projects Led count">
-                              <span style={{ fontWeight: 700, color: 'var(--color-text-muted)' }}>Led:</span>
-                              <button
-                                type="button"
-                                disabled={adjustingMemberId === member.id || part.ledCount <= 0}
-                                onClick={() => handleQuickAdjustCount(member, part.ledCount - 1, part.volCount)}
-                                style={{ width: '17px', height: '17px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--color-border)', backgroundColor: '#FFFFFF', color: 'var(--color-navy)', borderRadius: '2px', cursor: part.ledCount <= 0 ? 'not-allowed' : 'pointer', opacity: part.ledCount <= 0 ? 0.45 : 1, padding: 0 }}
-                              >
-                                <Minus size={10} />
-                              </button>
-                              <strong style={{ minWidth: '12px', textAlign: 'center' }}>{part.ledCount}</strong>
-                              <button
-                                type="button"
-                                disabled={adjustingMemberId === member.id}
-                                onClick={() => handleQuickAdjustCount(member, part.ledCount + 1, part.volCount)}
-                                style={{ width: '17px', height: '17px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--color-border)', backgroundColor: '#FFFFFF', color: 'var(--color-navy)', borderRadius: '2px', cursor: 'pointer', padding: 0 }}
-                              >
-                                <Plus size={10} />
-                              </button>
-                            </span>
-
-                            <span style={{ color: 'var(--color-border)' }}>|</span>
-
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.18rem' }} title="Arrange Times Volunteered count">
-                              <span style={{ fontWeight: 700, color: 'var(--color-text-muted)' }}>Vol:</span>
-                              <button
-                                type="button"
-                                disabled={adjustingMemberId === member.id || part.volCount <= 0}
-                                onClick={() => handleQuickAdjustCount(member, part.ledCount, part.volCount - 1)}
-                                style={{ width: '17px', height: '17px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--color-border)', backgroundColor: '#FFFFFF', color: 'var(--color-navy)', borderRadius: '2px', cursor: part.volCount <= 0 ? 'not-allowed' : 'pointer', opacity: part.volCount <= 0 ? 0.45 : 1, padding: 0 }}
-                              >
-                                <Minus size={10} />
-                              </button>
-                              <strong style={{ minWidth: '12px', textAlign: 'center' }}>{part.volCount}</strong>
-                              <button
-                                type="button"
-                                disabled={adjustingMemberId === member.id}
-                                onClick={() => handleQuickAdjustCount(member, part.ledCount, part.volCount + 1)}
-                                style={{ width: '17px', height: '17px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--color-border)', backgroundColor: '#FFFFFF', color: 'var(--color-navy)', borderRadius: '2px', cursor: 'pointer', padding: 0 }}
-                              >
-                                <Plus size={10} />
-                              </button>
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap', paddingRight: '1.25rem' }} onClick={e => e.stopPropagation()}>
-                    <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', justifyContent: 'flex-end' }}>
-                      <button
-                        className="btn-inspect"
-                        onClick={() => setSelectedMember(member)}
-                      >
-                        <Eye size={12} /> Profile
-                      </button>
-
-                      {isLeadership && !isRestrictedMember(member) && !isGraduatedMember(member) && (
-                        (member.is_on_probation || (Number(member.probation_count) || 0) >= 1) ? (
-                          <>
-                            {member.is_on_probation && (
-                              <button
-                                className="btn-inspect"
-                                style={{ color: 'var(--color-sage-text)' }}
-                                onClick={() => handleClearProbation(member)}
-                                title="Cancel probation and return member to Good Standing"
-                              >
-                                <UserCheck size={12} /> Cancel Probation
-                              </button>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.38rem', alignItems: 'flex-start' }}>
+                            {(rules.no_projects_led_required && rules.no_volunteering_required) ? (
+                              <StatusPill tone="emerald">
+                                <CheckCircle2 size={10} /> Waived (Quota Exempt)
+                              </StatusPill>
+                            ) : part.meetsQuota ? (
+                              <StatusPill tone="emerald">
+                                <CheckCircle2 size={10} /> Met ({rules.no_projects_led_required ? 'Waived' : `${part.ledCount}L`} • {rules.no_volunteering_required ? 'Waived' : `${part.volCount}V`})
+                              </StatusPill>
+                            ) : (
+                              <StatusPill tone="amber">
+                                <AlertTriangle size={10} /> Deficit ({rules.no_projects_led_required ? 'Waived' : `${part.ledCount}/${rules.required_projects_led}L`} • {rules.no_volunteering_required ? 'Waived' : `${part.volCount}/${rules.required_volunteering}V`})
+                              </StatusPill>
                             )}
 
-                            <button
-                              className="btn-inspect"
-                              style={{ color: 'var(--color-terracotta)', borderColor: 'var(--color-terracotta)' }}
-                              onClick={() => {
-                                setProbationTarget(member);
-                                setProbationReason(part.meetsQuota ? 'behavior' : 'inactivity');
-                                setProbationNotes('');
-                              }}
-                              title="Issue 2nd probation and dismiss member from chapter"
-                            >
-                              <UserX size={12} /> 2nd Probation (Kick Out)
-                            </button>
-                          </>
-                        ) : (
+                            {isLeadership && (
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.7rem', color: 'var(--text-primary)' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }} title="Arrange Projects Led count">
+                                  <span style={{ fontWeight: 700, color: 'var(--text-muted)' }}>Led:</span>
+                                  <button
+                                    type="button"
+                                    disabled={adjustingMemberId === member.id || part.ledCount <= 0}
+                                    onClick={() => handleQuickAdjustCount(member, part.ledCount - 1, part.volCount)}
+                                    style={{ width: '20px', height: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-well)', color: 'var(--text-primary)', borderRadius: '6px', cursor: part.ledCount <= 0 ? 'not-allowed' : 'pointer', opacity: part.ledCount <= 0 ? 0.45 : 1, padding: 0 }}
+                                  >
+                                    <Minus size={10} />
+                                  </button>
+                                  <strong className="font-mono tabular-nums" style={{ minWidth: '14px', textAlign: 'center' }}>{part.ledCount}</strong>
+                                  <button
+                                    type="button"
+                                    disabled={adjustingMemberId === member.id}
+                                    onClick={() => handleQuickAdjustCount(member, part.ledCount + 1, part.volCount)}
+                                    style={{ width: '20px', height: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-well)', color: 'var(--text-primary)', borderRadius: '6px', cursor: 'pointer', padding: 0 }}
+                                  >
+                                    <Plus size={10} />
+                                  </button>
+                                </span>
+
+                                <span style={{ color: 'var(--border-strong)' }}>|</span>
+
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }} title="Arrange Times Volunteered count">
+                                  <span style={{ fontWeight: 700, color: 'var(--text-muted)' }}>Vol:</span>
+                                  <button
+                                    type="button"
+                                    disabled={adjustingMemberId === member.id || part.volCount <= 0}
+                                    onClick={() => handleQuickAdjustCount(member, part.ledCount, part.volCount - 1)}
+                                    style={{ width: '20px', height: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-well)', color: 'var(--text-primary)', borderRadius: '6px', cursor: part.volCount <= 0 ? 'not-allowed' : 'pointer', opacity: part.volCount <= 0 ? 0.45 : 1, padding: 0 }}
+                                  >
+                                    <Minus size={10} />
+                                  </button>
+                                  <strong className="font-mono tabular-nums" style={{ minWidth: '14px', textAlign: 'center' }}>{part.volCount}</strong>
+                                  <button
+                                    type="button"
+                                    disabled={adjustingMemberId === member.id}
+                                    onClick={() => handleQuickAdjustCount(member, part.ledCount, part.volCount + 1)}
+                                    style={{ width: '20px', height: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-well)', color: 'var(--text-primary)', borderRadius: '6px', cursor: 'pointer', padding: 0 }}
+                                  >
+                                    <Plus size={10} />
+                                  </button>
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap', paddingRight: '1.25rem' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'inline-flex', gap: '0.45rem', alignItems: 'center', justifyContent: 'flex-end' }}>
                           <button
-                            className="btn-inspect"
-                            style={{ color: 'var(--color-gold-text)' }}
-                            onClick={() => {
-                              setProbationTarget(member);
-                              setProbationReason(part.meetsQuota ? 'grades' : 'inactivity');
-                              setProbationNotes(
-                                part.meetsQuota
-                                  ? ''
-                                  : `Semester participation deficit in ${activeSemester?.name || 'current semester'}: Member has ${rules.no_projects_led_required ? '' : `led ${part.ledCount}/${rules.required_projects_led} project(s)`}${!rules.no_projects_led_required && !rules.no_volunteering_required ? ' and ' : ''}${rules.no_volunteering_required ? '' : `volunteered in ${part.volCount}/${rules.required_volunteering} initiative(s)`}.`
-                              );
-                            }}
-                            title="Place member on Chapter Probation #1"
+                            type="button"
+                            className="studio-btn-secondary"
+                            style={{ fontSize: '0.74rem', padding: '0.32rem 0.65rem' }}
+                            onClick={() => setSelectedMember(member)}
                           >
-                            <UserX size={12} /> Place on Probation
+                            <Eye size={12} /> Profile
                           </button>
-                        )
-                      )}
 
-                      {isLeadership && isRestrictedMember(member) && (
-                        (() => {
-                          const eligibility = getRestorationEligibility(member);
-                          return eligibility.canRestore ? (
+                          {isLeadership && !isRestrictedMember(member) && !isGraduatedMember(member) && (
+                            (member.is_on_probation || (Number(member.probation_count) || 0) >= 1) ? (
+                              <>
+                                {member.is_on_probation && (
+                                  <button
+                                    type="button"
+                                    className="studio-btn-secondary"
+                                    style={{ fontSize: '0.74rem', padding: '0.32rem 0.65rem', color: 'var(--sig-emerald-text)', borderColor: 'var(--sig-emerald-border)' }}
+                                    onClick={() => handleClearProbation(member)}
+                                    title="Cancel probation and return member to Good Standing"
+                                  >
+                                    <UserCheck size={12} /> Cancel Probation
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  className="studio-btn-danger"
+                                  style={{ fontSize: '0.74rem', padding: '0.32rem 0.65rem' }}
+                                  onClick={() => {
+                                    setProbationTarget(member);
+                                    setProbationReason(part.meetsQuota ? 'behavior' : 'inactivity');
+                                    setProbationNotes('');
+                                  }}
+                                  title="Issue 2nd probation and dismiss member from chapter"
+                                >
+                                  <UserX size={12} /> 2nd Probation (Kick Out)
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="studio-btn-secondary"
+                                style={{ fontSize: '0.74rem', padding: '0.32rem 0.65rem', color: 'var(--sig-amber-text)', borderColor: 'var(--sig-amber-border)' }}
+                                onClick={() => {
+                                  setProbationTarget(member);
+                                  setProbationReason(part.meetsQuota ? 'grades' : 'inactivity');
+                                  setProbationNotes(
+                                    part.meetsQuota
+                                      ? ''
+                                      : `Semester participation deficit in ${activeSemester?.name || 'current semester'}: Member has ${rules.no_projects_led_required ? '' : `led ${part.ledCount}/${rules.required_projects_led} project(s)`}${!rules.no_projects_led_required && !rules.no_volunteering_required ? ' and ' : ''}${rules.no_volunteering_required ? '' : `volunteered in ${part.volCount}/${rules.required_volunteering} initiative(s)`}.`
+                                  );
+                                }}
+                                title="Place member on Chapter Probation #1"
+                              >
+                                <UserX size={12} /> Place on Probation
+                              </button>
+                            )
+                          )}
+
+                          {isLeadership && isRestrictedMember(member) && (
+                            (() => {
+                              const eligibility = getRestorationEligibility(member);
+                              return eligibility.canRestore ? (
+                                <button
+                                  type="button"
+                                  className="studio-btn-secondary"
+                                  style={{ fontSize: '0.74rem', padding: '0.32rem 0.65rem', color: 'var(--accent-text)', borderColor: 'var(--accent-border)', fontWeight: 600 }}
+                                  onClick={() => handleRestoreRestrictedMember(member)}
+                                  title={`Restore account to Probation #1 (${eligibility.timeRemainingText})`}
+                                >
+                                  <RotateCcw size={12} /> Restore ({eligibility.daysRemaining > 0 ? `${eligibility.daysRemaining}d left` : `${eligibility.hoursRemaining}h left`})
+                                </button>
+                              ) : (
+                                <span
+                                  style={{ fontSize: '0.70rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.2rem 0.4rem' }}
+                                  title={eligibility.reason}
+                                >
+                                  Appeal Expired (&gt;7d)
+                                </span>
+                              );
+                            })()
+                          )}
+
+                          {isSuperadmin && member.email.toLowerCase() !== SUPERADMIN_EMAIL && (
                             <button
-                              className="btn-inspect"
-                              style={{ color: 'var(--color-oxford)', borderColor: 'var(--color-oxford)', fontWeight: 600 }}
-                              onClick={() => handleRestoreRestrictedMember(member)}
-                              title={`Restore account to Probation #1 (${eligibility.timeRemainingText})`}
+                              type="button"
+                              className="studio-btn-danger"
+                              style={{ fontSize: '0.74rem', padding: '0.32rem 0.65rem', fontWeight: 700 }}
+                              title="Permanently delete this account (Superadmin exclusive)"
+                              onClick={() => handleDeleteMember(member)}
                             >
-                              <RotateCcw size={12} /> Restore ({eligibility.daysRemaining > 0 ? `${eligibility.daysRemaining}d left` : `${eligibility.hoursRemaining}h left`})
+                              <Trash2 size={12} /> Delete
                             </button>
-                          ) : (
-                            <span
-                              style={{ fontSize: '0.70rem', color: 'var(--color-text-muted)', fontStyle: 'italic', padding: '0.2rem 0.4rem' }}
-                              title={eligibility.reason}
-                            >
-                              Appeal Expired (&gt;7d)
-                            </span>
-                          );
-                        })()
-                      )}
-
-                      {isSuperadmin && member.email.toLowerCase() !== SUPERADMIN_EMAIL && (
-                        <button
-                          className="btn-inspect"
-                          style={{ color: 'var(--color-terracotta)', borderColor: 'var(--color-terracotta)', fontWeight: 700 }}
-                          title="Permanently delete this account (Superadmin exclusive)"
-                          onClick={() => handleDeleteMember(member)}
-                        >
-                          <Trash2 size={12} /> Delete
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })
-            )}
-          </tbody>
-        </table>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -1127,67 +1082,64 @@ export const MemberRosterManager: React.FC = () => {
         const isSecondOrMore = nextProbationNumber >= 2;
 
         return (
-          <div className="drawer-backdrop" onClick={() => setProbationTarget(null)}>
-            <div
-              className="sharp-card"
-              style={{ width: '100%', maxWidth: '480px', margin: 'auto', backgroundColor: 'var(--color-surface)', padding: '2rem' }}
-              onClick={e => e.stopPropagation()}
-            >
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', color: 'var(--color-navy)', margin: '0 0 0.5rem' }}>
+          <div className="studio-modal-backdrop" onClick={() => setProbationTarget(null)}>
+            <div className="studio-modal" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
+              <h3 className="font-display" style={{ fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.5rem' }}>
                 {isSecondOrMore ? 'Issue 2nd Probation (Dismissal)' : 'Issue Official Probation'}
               </h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', marginBottom: '1.25rem' }}>
-                Placing <strong>{probationTarget.full_name}</strong> on Chapter Probation #{nextProbationNumber}.
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', lineHeight: 1.5 }}>
+                Placing <strong style={{ color: 'var(--text-primary)' }}>{probationTarget.full_name}</strong> on Chapter Probation #{nextProbationNumber}.
                 {isSecondOrMore && (
-                  <span style={{ display: 'block', color: 'var(--color-terracotta)', fontWeight: 700, marginTop: '4px' }}>
-                    Notice: This is the student's 2nd probation. Accumulating 2 probations results in immediate Dismissal and Account Restriction.
+                  <span style={{ display: 'block', color: 'var(--sig-rose-text)', fontWeight: 700, marginTop: '4px' }}>
+                    Notice: This is the student&apos;s 2nd probation. Accumulating 2 probations results in immediate Dismissal and Account Restriction.
                   </span>
                 )}
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                  <label className="studio-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
                     Violation Category *
                   </label>
                   <select
+                    className="studio-input"
                     value={probationReason || 'grades'}
-                    onChange={e => setProbationReason(e.target.value as ProbationReason)}
-                    style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }}
+                    onChange={(e) => setProbationReason(e.target.value as ProbationReason)}
                   >
                     <option value="grades">Grades (Fell below required 5.8 / 5.6 average)</option>
                     <option value="behavior">Behavior / Conduct (AEs or BEs in more than one class)</option>
                     <option value="attendance">Attendance ({rules.absences_for_probation || 2} unexcused meeting absences — {rules.tardies_per_absence || 3} tardies = 1 absence)</option>
-                    <option value="inactivity">Participation Deficit (Failed to lead 1 project & volunteer twice in semester)</option>
+                    <option value="inactivity">Participation Deficit (Failed to lead 1 project &amp; volunteer twice in semester)</option>
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                  <label className="studio-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
                     Official Leadership Notes *
                   </label>
                   <textarea
                     rows={3}
                     required
+                    className="studio-input"
                     placeholder="Specific details regarding the deficiency or violation..."
                     value={probationNotes}
-                    onChange={e => setProbationNotes(e.target.value)}
-                    style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }}
+                    onChange={(e) => setProbationNotes(e.target.value)}
                   />
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-                <button className="btn-secondary" onClick={() => setProbationTarget(null)}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+                <button type="button" className="studio-btn-secondary" onClick={() => setProbationTarget(null)}>
                   Cancel
                 </button>
                 <button
-                  className="btn-primary"
-                  style={{
-                    backgroundColor: isSecondOrMore ? 'var(--color-terracotta)' : 'var(--color-gold)',
-                    borderColor: isSecondOrMore ? 'var(--color-terracotta)' : 'var(--color-gold)',
-                    color: '#FFFFFF',
-                  }}
+                  type="button"
+                  className={isSecondOrMore ? 'studio-btn-danger' : 'studio-btn-primary'}
+                  style={
+                    isSecondOrMore
+                      ? { backgroundColor: 'var(--sig-rose)', color: '#ffffff', borderColor: 'transparent' }
+                      : { backgroundColor: 'var(--sig-amber)', color: '#09090b', borderColor: 'transparent' }
+                  }
                   onClick={handleIssueProbation}
                 >
                   {isSecondOrMore
@@ -1199,7 +1151,6 @@ export const MemberRosterManager: React.FC = () => {
           </div>
         );
       })()}
-
     </div>
   );
 };

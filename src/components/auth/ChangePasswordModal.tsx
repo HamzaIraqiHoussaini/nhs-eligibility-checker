@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { X, Key, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Key, CheckCircle2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 interface ChangePasswordModalProps {
   isOpen: boolean;
@@ -10,6 +10,8 @@ interface ChangePasswordModalProps {
 export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClose }) => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -58,47 +60,81 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
   };
 
   return (
-    <div className="drawer-backdrop" onClick={onClose}>
+    <div className="studio-modal-backdrop" onClick={onClose}>
       <div
-        className="sharp-card"
-        style={{
-          width: '100%',
-          maxWidth: '420px',
-          margin: 'auto',
-          backgroundColor: 'var(--color-surface)',
-          padding: '2rem',
-          position: 'relative',
-        }}
+        className="studio-modal"
+        style={{ maxWidth: '430px', padding: '1.85rem', position: 'relative' }}
         onClick={(e) => e.stopPropagation()}
       >
         <button
+          type="button"
           onClick={onClose}
-          style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}
+          aria-label="Close modal"
+          className="studio-btn-ghost"
+          style={{ position: 'absolute', top: '1rem', right: '1rem', padding: '0.35rem' }}
         >
-          <X size={20} />
+          <X size={17} />
         </button>
 
-        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          <div style={{ display: 'inline-flex', padding: '0.75rem', backgroundColor: 'var(--color-canvas)', border: '1px solid var(--color-border)', marginBottom: '0.75rem' }}>
-            <Key size={24} color="var(--color-navy)" />
+        <div style={{ textAlign: 'center', marginBottom: '1.4rem' }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              width: 44,
+              height: 44,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'var(--accent-soft)',
+              border: '1px solid var(--accent-border)',
+              borderRadius: '12px',
+              marginBottom: '0.75rem',
+            }}
+          >
+            <Key size={20} style={{ color: 'var(--accent-text)' }} />
           </div>
-          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.6rem', color: 'var(--color-navy)', margin: '0 0 0.25rem' }}>
+          <h2 className="font-display" style={{ margin: '0 0 0.25rem', fontSize: '1.35rem', fontWeight: 700 }}>
             Change Access Code
           </h2>
-          <p style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', margin: 0 }}>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
             Set a new custom password or code (12+ characters, 20–30 recommended).
           </p>
         </div>
 
         {errorMsg && (
-          <div style={{ padding: '0.65rem 0.85rem', backgroundColor: 'var(--color-terracotta-bg)', border: '1px solid #FECACA', color: 'var(--color-terracotta-text)', fontSize: '0.82rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div
+            style={{
+              padding: '0.68rem 0.85rem',
+              backgroundColor: 'var(--sig-rose-bg)',
+              border: '1px solid var(--sig-rose-border)',
+              borderRadius: '12px',
+              color: 'var(--sig-rose-text)',
+              fontSize: '0.82rem',
+              marginBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
             <AlertCircle size={15} style={{ flexShrink: 0 }} />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {successMsg && (
-          <div style={{ padding: '0.65rem 0.85rem', backgroundColor: 'var(--color-sage-bg)', border: '1px solid #A7F3D0', color: 'var(--color-sage-text)', fontSize: '0.82rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div
+            style={{
+              padding: '0.68rem 0.85rem',
+              backgroundColor: 'var(--sig-emerald-bg)',
+              border: '1px solid var(--sig-emerald-border)',
+              borderRadius: '12px',
+              color: 'var(--sig-emerald-text)',
+              fontSize: '0.82rem',
+              marginBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
             <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
             <span>{successMsg}</span>
           </div>
@@ -106,38 +142,60 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
 
         <form onSubmit={handleUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
+            <label className="studio-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
               New Access Code / Password
             </label>
-            <input
-              type="password"
-              required
-              placeholder="Enter new code..."
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              style={{ width: '100%', padding: '0.55rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }}
-            />
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <input
+                type={showNew ? 'text' : 'password'}
+                required
+                className="studio-input font-mono"
+                placeholder="Enter new code..."
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                style={{ paddingRight: '2.4rem' }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowNew((p) => !p)}
+                className="studio-btn-ghost"
+                style={{ position: 'absolute', right: '0.35rem', padding: '0.3rem' }}
+              >
+                {showNew ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
+            <label className="studio-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
               Confirm New Code
             </label>
-            <input
-              type="password"
-              required
-              placeholder="Re-type new code..."
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              style={{ width: '100%', padding: '0.55rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }}
-            />
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <input
+                type={showConfirm ? 'text' : 'password'}
+                required
+                className="studio-input font-mono"
+                placeholder="Re-type new code..."
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                style={{ paddingRight: '2.4rem' }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm((p) => !p)}
+                className="studio-btn-ghost"
+                style={{ position: 'absolute', right: '0.35rem', padding: '0.3rem' }}
+              >
+                {showConfirm ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
-            <button type="button" className="btn-secondary" onClick={onClose}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '0.5rem' }}>
+            <button type="button" className="studio-btn-secondary" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn-primary" disabled={loading}>
+            <button type="submit" className="studio-btn-primary" disabled={loading}>
               {loading ? 'Updating...' : 'Save New Code'}
             </button>
           </div>

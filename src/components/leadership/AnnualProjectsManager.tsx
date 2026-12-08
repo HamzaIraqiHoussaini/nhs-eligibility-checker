@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useConfirm } from '../../context/ConfirmContext';
 import { CheckCircle2, Clock, ChevronDown, Plus, Trash2, Users } from 'lucide-react';
+import { StatusPill, EmptyCanvas } from '../ui/StudioPrimitives';
 
 import { type AnnualProject, type AnnualProjectApplication, getNextAcademicYear } from '../../types/nhs';
 
@@ -352,43 +353,69 @@ export const AnnualProjectsManager: React.FC = () => {
 
   const statusBadge = (status: AnnualProjectApplication['status']) => {
     switch (status) {
-      case 'pending': return <span className="status-pill" style={{ backgroundColor: '#FEF3C7', color: '#92400E', border: '1px solid #FDE68A' }}><Clock size={11} /> Pending</span>;
-      case 'assigned': return <span className="status-pill eligible"><CheckCircle2 size={11} /> Assigned</span>;
-      case 'declined': return <span className="status-pill" style={{ backgroundColor: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA' }}>Declined</span>;
+      case 'pending':
+        return (
+          <StatusPill tone="amber">
+            <Clock size={11} /> Pending
+          </StatusPill>
+        );
+      case 'assigned':
+        return (
+          <StatusPill tone="emerald">
+            <CheckCircle2 size={11} /> Assigned
+          </StatusPill>
+        );
+      case 'declined':
+        return <StatusPill tone="neutral">Declined</StatusPill>;
     }
   };
 
-  if (loading) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4rem' }}><div className="spinner" /></div>;
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4rem' }}>
+        <div className="spinner" />
+      </div>
+    );
+  }
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.5rem 0 3rem' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--color-gold-text)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>Leadership Desk</div>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.2rem', color: 'var(--color-navy)', margin: 0 }}>Annual Projects Desk</h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.92rem', marginTop: '0.35rem' }}>Manage the {academicYear} annual project list, push selection to members during Semester 2, and assign confirmed project leads for Semester 1 ({academicYear}).</p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem', paddingBottom: '2.5rem' }}>
+      {/* Compact Desk Control Strip (inside Control Studio) */}
+      <div
+        className="studio-card"
+        style={{
+          padding: '1.25rem 1.4rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '1rem',
+        }}
+      >
+        <div style={{ maxWidth: '640px' }}>
+          <div className="studio-eyebrow" style={{ color: 'var(--accent-text)', marginBottom: '0.25rem' }}>
+            Annual Projects Desk &bull; {academicYear}
+          </div>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', margin: 0, lineHeight: 1.5 }}>
+            Manage the {academicYear} annual project catalog, push selection forms to members during Semester 2, and assign confirmed project leads for Semester 1 ({academicYear}).
+          </p>
         </div>
 
         <button
           type="button"
-          className={isPublished ? 'btn-secondary' : 'btn-primary'}
+          className={isPublished ? 'studio-btn-secondary' : 'studio-btn-primary'}
           style={{
-            padding: '0.6rem 1.25rem',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.5rem',
+            padding: '0.58rem 1.15rem',
             fontSize: '0.84rem',
-            fontWeight: 600,
-            backgroundColor: isPublished ? '#F1F5F9' : undefined,
-            color: isPublished ? '#1E293B' : undefined,
-            borderColor: isPublished ? '#94A3B8' : undefined,
+            backgroundColor: isPublished ? 'var(--sig-emerald-bg)' : undefined,
+            color: isPublished ? 'var(--sig-emerald-text)' : undefined,
+            borderColor: isPublished ? 'var(--sig-emerald-border)' : undefined,
           }}
           onClick={handleTogglePublish}
         >
           {isPublished ? (
             <>
-              <CheckCircle2 size={15} color="#475569" />
+              <CheckCircle2 size={15} />
               <span>Selection Pushed to Project Hub (Active)</span>
             </>
           ) : (
@@ -400,30 +427,61 @@ export const AnnualProjectsManager: React.FC = () => {
         </button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '1.5rem', alignItems: 'start' }}>
-        {/* Left: Projects list */}
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', color: 'var(--color-navy)', margin: 0 }}>Project List</h2>
-            <button className="btn-primary" style={{ fontSize: '0.78rem', padding: '0.4rem 0.75rem' }} onClick={() => setShowAddForm(!showAddForm)}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gap: '1.4rem',
+          alignItems: 'start',
+        }}
+      >
+        {/* Left: Projects Catalog */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 className="font-display" style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+              Project Catalog
+            </h2>
+            <button
+              type="button"
+              className="studio-btn-primary"
+              style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem' }}
+              onClick={() => setShowAddForm(!showAddForm)}
+            >
               <Plus size={13} /> Add Project
             </button>
           </div>
 
           {showAddForm && (
-            <div className="sharp-card" style={{ padding: '1rem', backgroundColor: '#FFFFFF', marginBottom: '0.75rem' }}>
-              <form onSubmit={handleAddProject} style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                <input required placeholder="Project title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }} />
-                <textarea placeholder="Description (optional)" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} rows={2} style={{ padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem', resize: 'none' }} />
+            <div className="studio-card" style={{ padding: '1rem' }}>
+              <form onSubmit={handleAddProject} style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                <input
+                  required
+                  className="studio-input"
+                  placeholder="Project title"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                />
+                <textarea
+                  className="studio-input"
+                  placeholder="Description (optional)"
+                  value={newDesc}
+                  onChange={(e) => setNewDesc(e.target.value)}
+                  rows={2}
+                  style={{ resize: 'none' }}
+                />
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                  <button type="button" className="btn-secondary" style={{ fontSize: '0.78rem' }} onClick={() => setShowAddForm(false)}>Cancel</button>
-                  <button type="submit" className="btn-primary" style={{ fontSize: '0.78rem' }} disabled={addingProject}>{addingProject ? 'Adding...' : 'Add'}</button>
+                  <button type="button" className="studio-btn-secondary" style={{ fontSize: '0.78rem' }} onClick={() => setShowAddForm(false)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="studio-btn-primary" style={{ fontSize: '0.78rem' }} disabled={addingProject}>
+                    {addingProject ? 'Adding...' : 'Add'}
+                  </button>
                 </div>
               </form>
             </div>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
             {projects.map((p) => {
               const assignedAppsForProject = applications.filter((a) => a.status === 'assigned' && a.assigned_project_id === p.id);
               const assignedNames = assignedAppsForProject.map((a) => a.profiles?.full_name || a.profiles?.email || 'Member');
@@ -431,93 +489,234 @@ export const AnnualProjectsManager: React.FC = () => {
               const firstChoiceCount = applications.filter((a) => a.pick_1 === p.id).length;
 
               return (
-                <div key={p.id} className="sharp-card" style={{ padding: '0.85rem 1rem', backgroundColor: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', opacity: p.is_active ? 1 : 0.5 }}>
+                <div
+                  key={p.id}
+                  className="studio-card"
+                  style={{
+                    padding: '0.95rem 1.1rem',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    gap: '0.65rem',
+                    opacity: p.is_active ? 1 : 0.52,
+                  }}
+                >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-navy)', marginBottom: '0.15rem' }}>{p.title}</div>
-                    {p.description && <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.description}</div>}
+                    <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.2rem' }}>
+                      {p.title}
+                    </div>
+                    {p.description && (
+                      <div
+                        style={{
+                          fontSize: '0.78rem',
+                          color: 'var(--text-muted)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {p.description}
+                      </div>
+                    )}
                     {assignedNames.length > 0 ? (
-                      <div style={{ fontSize: '0.72rem', color: '#166534', backgroundColor: '#F0FDF4', border: '1px solid #BBF7D0', padding: '0.2rem 0.45rem', marginTop: '0.35rem', display: 'inline-flex', alignItems: 'center', gap: '4px', borderRadius: '2px', flexWrap: 'wrap' }}>
-                        <CheckCircle2 size={11} /> <strong>Assigned Leaders ({assignedNames.length}):</strong> {assignedNames.join(', ')}
+                      <div style={{ marginTop: '0.45rem' }}>
+                        <StatusPill tone="emerald">
+                          <CheckCircle2 size={11} /> Assigned ({assignedNames.length}): {assignedNames.join(', ')}
+                        </StatusPill>
                       </div>
                     ) : (
-                      <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-                        No leaders assigned yet {interestedCount > 0 && `• ${interestedCount} interested (${firstChoiceCount} as #1)`}
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+                        No leaders assigned yet{' '}
+                        {interestedCount > 0 && `• ${interestedCount} interested (${firstChoiceCount} as #1)`}
                       </div>
                     )}
                   </div>
-                  <div style={{ display: 'flex', gap: '0.35rem', flexShrink: 0 }}>
-                    <button onClick={() => handleToggleActive(p)} title={p.is_active ? 'Deactivate' : 'Activate'} style={{ background: 'none', border: '1px solid var(--color-border)', padding: '0.25rem 0.45rem', cursor: 'pointer', fontSize: '0.7rem', color: p.is_active ? 'var(--color-sage-text)' : 'var(--color-text-muted)' }}>{p.is_active ? 'Active' : 'Hidden'}</button>
-                    <button onClick={() => handleDeleteProject(p)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-terracotta)', padding: '0.25rem' }}><Trash2 size={14} /></button>
+                  <div style={{ display: 'flex', gap: '0.4rem', flexShrink: 0, alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="studio-btn-secondary"
+                      onClick={() => handleToggleActive(p)}
+                      title={p.is_active ? 'Deactivate' : 'Activate'}
+                      style={{
+                        padding: '0.28rem 0.6rem',
+                        fontSize: '0.72rem',
+                        color: p.is_active ? 'var(--sig-emerald-text)' : 'var(--text-muted)',
+                        borderColor: p.is_active ? 'var(--sig-emerald-border)' : 'var(--border-subtle)',
+                      }}
+                    >
+                      {p.is_active ? 'Active' : 'Hidden'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteProject(p)}
+                      className="studio-btn-ghost"
+                      style={{ color: 'var(--sig-rose-text)', padding: '0.3rem' }}
+                      title="Delete project"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
               );
             })}
-            {projects.length === 0 && <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', textAlign: 'center', padding: '2rem' }}>No projects yet.</div>}
+            {projects.length === 0 && (
+              <div className="studio-card">
+                <EmptyCanvas
+                  icon={<Plus size={22} />}
+                  title="No annual projects yet"
+                  description="Add annual projects to build next year's catalog."
+                />
+              </div>
+            )}
           </div>
         </div>
 
         {/* Right: Applications */}
-        <div>
-          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', color: 'var(--color-navy)', margin: '0 0 0.75rem' }}>
-            Applications <span style={{ fontSize: '0.85rem', fontWeight: 400, color: 'var(--color-text-muted)' }}>({applications.length} total, {pendingApps.length} pending, {assignedApps.length} assigned)</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <h2 className="font-display" style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+            Applications{' '}
+            <span className="font-mono" style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)' }}>
+              ({applications.length} total &bull; {pendingApps.length} pending &bull; {assignedApps.length} assigned)
+            </span>
           </h2>
 
           {applications.length === 0 && (
-            <div className="sharp-card" style={{ padding: '2rem', backgroundColor: '#FFFFFF', textAlign: 'center' }}>
-              <Users size={28} color="var(--color-text-muted)" style={{ marginBottom: '0.75rem' }} />
-              <div style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>No applications submitted yet.</div>
+            <div className="studio-card">
+              <EmptyCanvas
+                icon={<Users size={24} />}
+                title="No applications submitted yet"
+                description="Push selection to members to begin collecting ranked applications."
+              />
             </div>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            {applications.map((app) => (
-              <div key={app.id} className="sharp-card" style={{ padding: '1rem 1.25rem', backgroundColor: '#FFFFFF', cursor: app.status === 'pending' ? 'pointer' : 'default', border: selectedApp?.id === app.id ? '1px solid var(--color-navy)' : '1px solid var(--color-border)' }} onClick={() => { if (app.status === 'pending') { setSelectedApp(selectedApp?.id === app.id ? null : app); setAssignProjectId(''); setLeadershipNotes(''); } }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.65rem' }}>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--color-navy)' }}>{app.profiles?.full_name || app.user_id}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>{app.profiles?.email}</div>
-                  </div>
-                  {statusBadge(app.status)}
-                </div>
-
-                <div style={{ fontSize: '0.78rem', color: '#64748B', display: 'flex', gap: '1rem', marginBottom: '0.5rem' }}>
-                  <span><strong>#1</strong> {projectTitle(app.pick_1)}</span>
-                  {app.pick_2 && <span><strong>#2</strong> {projectTitle(app.pick_2)}</span>}
-                  {app.pick_3 && <span><strong>#3</strong> {projectTitle(app.pick_3)}</span>}
-                </div>
-
-                <div style={{ fontSize: '0.78rem', color: '#64748B', fontStyle: 'italic', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-                  "{app.essay}"
-                </div>
-
-                {app.status === 'assigned' && app.assigned_project_id && (
-                  <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: 'var(--color-sage-text)', fontWeight: 600 }}>
-                    Assigned: {projectTitle(app.assigned_project_id)} (Semester 1 • {academicYear})
-                  </div>
-                )}
-
-                {/* Inline assignment panel */}
-                {selectedApp?.id === app.id && (
-                  <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--color-border)' }} onClick={(e) => e.stopPropagation()}>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-navy)', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Assign Project</div>
-                    <div style={{ position: 'relative', marginBottom: '0.5rem' }}>
-                      <select value={assignProjectId} onChange={(e) => setAssignProjectId(e.target.value)} style={{ width: '100%', padding: '0.5rem 2rem 0.5rem 0.6rem', border: '1px solid var(--color-border)', fontSize: '0.82rem', appearance: 'none' }}>
-                        <option value="">Select project to assign...</option>
-                        {projects.filter((p) => p.is_active).map((p) => (
-                          <option key={p.id} value={p.id}>{p.title}</option>
-                        ))}
-                      </select>
-                      <ChevronDown size={13} style={{ position: 'absolute', right: '0.6rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--color-text-muted)' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {applications.map((app) => {
+              const isSelected = selectedApp?.id === app.id;
+              return (
+                <div
+                  key={app.id}
+                  className="studio-card"
+                  style={{
+                    padding: '1.05rem 1.25rem',
+                    cursor: app.status === 'pending' ? 'pointer' : 'default',
+                    borderColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
+                    backgroundColor: isSelected ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  }}
+                  onClick={() => {
+                    if (app.status === 'pending') {
+                      setSelectedApp(isSelected ? null : app);
+                      setAssignProjectId('');
+                      setLeadershipNotes('');
+                    }
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.6rem', gap: '0.5rem' }}>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                        {app.profiles?.full_name || app.user_id}
+                      </div>
+                      <div className="font-mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{app.profiles?.email}</div>
                     </div>
-                    <textarea placeholder="Optional notes to member..." value={leadershipNotes} onChange={(e) => setLeadershipNotes(e.target.value)} rows={2} style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.82rem', resize: 'none', marginBottom: '0.5rem' }} />
-                    <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                      <button className="btn-secondary" style={{ fontSize: '0.78rem', padding: '0.35rem 0.7rem' }} onClick={() => handleDecline(app)}>Decline</button>
-                      <button className="btn-primary" style={{ fontSize: '0.78rem', padding: '0.35rem 0.85rem' }} onClick={handleAssign} disabled={!assignProjectId || actionLoading}>{actionLoading ? 'Saving...' : 'Assign'}</button>
-                    </div>
+                    {statusBadge(app.status)}
                   </div>
-                )}
-              </div>
-            ))}
+
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', gap: '0.9rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                    <span><strong style={{ color: 'var(--accent-text)' }}>#1</strong> {projectTitle(app.pick_1)}</span>
+                    {app.pick_2 && <span><strong style={{ color: 'var(--text-primary)' }}>#2</strong> {projectTitle(app.pick_2)}</span>}
+                    {app.pick_3 && <span><strong style={{ color: 'var(--text-primary)' }}>#3</strong> {projectTitle(app.pick_3)}</span>}
+                  </div>
+
+                  <div
+                    style={{
+                      fontSize: '0.78rem',
+                      color: 'var(--text-muted)',
+                      fontStyle: 'italic',
+                      overflow: 'hidden',
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                    }}
+                  >
+                    &ldquo;{app.essay}&rdquo;
+                  </div>
+
+                  {app.status === 'assigned' && app.assigned_project_id && (
+                    <div style={{ marginTop: '0.6rem' }}>
+                      <StatusPill tone="emerald">
+                        Assigned: {projectTitle(app.assigned_project_id)} (Semester 1 &bull; {academicYear})
+                      </StatusPill>
+                    </div>
+                  )}
+
+                  {isSelected && (
+                    <div
+                      style={{ marginTop: '1rem', paddingTop: '0.9rem', borderTop: '1px solid var(--border-subtle)' }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="studio-label" style={{ marginBottom: '0.45rem' }}>
+                        Assign Project
+                      </div>
+                      <div style={{ position: 'relative', marginBottom: '0.6rem' }}>
+                        <select
+                          className="studio-input"
+                          value={assignProjectId}
+                          onChange={(e) => setAssignProjectId(e.target.value)}
+                          style={{ paddingRight: '2rem', fontSize: '0.82rem', appearance: 'none' }}
+                        >
+                          <option value="">Select project to assign...</option>
+                          {projects
+                            .filter((p) => p.is_active)
+                            .map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.title}
+                              </option>
+                            ))}
+                        </select>
+                        <ChevronDown
+                          size={13}
+                          style={{
+                            position: 'absolute',
+                            right: '0.7rem',
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            pointerEvents: 'none',
+                            color: 'var(--text-muted)',
+                          }}
+                        />
+                      </div>
+                      <textarea
+                        className="studio-input"
+                        placeholder="Optional notes to member..."
+                        value={leadershipNotes}
+                        onChange={(e) => setLeadershipNotes(e.target.value)}
+                        rows={2}
+                        style={{ fontSize: '0.82rem', resize: 'none', marginBottom: '0.6rem' }}
+                      />
+                      <div style={{ display: 'flex', gap: '0.55rem', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          className="studio-btn-danger"
+                          style={{ fontSize: '0.78rem', padding: '0.38rem 0.78rem' }}
+                          onClick={() => handleDecline(app)}
+                        >
+                          Decline
+                        </button>
+                        <button
+                          type="button"
+                          className="studio-btn-primary"
+                          style={{ fontSize: '0.78rem', padding: '0.38rem 0.9rem' }}
+                          onClick={handleAssign}
+                          disabled={!assignProjectId || actionLoading}
+                        >
+                          {actionLoading ? 'Saving...' : 'Assign'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

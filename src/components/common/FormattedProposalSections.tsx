@@ -17,7 +17,7 @@ function renderTextWithLinks(text: string): React.ReactNode {
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
           style={{
-            color: '#1D4ED8',
+            color: 'var(--accent-text)',
             textDecoration: 'underline',
             display: 'inline-flex',
             alignItems: 'center',
@@ -46,26 +46,26 @@ export const FormattedProposalSections: React.FC<FormattedProposalSectionsProps>
   const formatted = formatProposalContent(project);
 
   const labelStyle: React.CSSProperties = {
-    fontSize: '0.72rem',
-    fontWeight: 700,
-    color: 'var(--color-text-muted)',
+    fontFamily: 'var(--font-mono)',
+    fontSize: '0.68rem',
+    fontWeight: 600,
+    color: 'var(--text-muted)',
     textTransform: 'uppercase',
-    letterSpacing: '0.06em',
+    letterSpacing: '0.07em',
     display: 'block',
     marginBottom: '0.45rem',
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Overview / Background */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div>
-        <span style={labelStyle}>Overview & Background</span>
+        <span style={labelStyle}>Overview &amp; Background</span>
         <div
           style={{
             margin: 0,
             fontSize: '0.9rem',
             lineHeight: 1.65,
-            color: 'var(--color-text-primary)',
+            color: 'var(--text-primary)',
             whiteSpace: 'pre-wrap',
           }}
         >
@@ -73,7 +73,6 @@ export const FormattedProposalSections: React.FC<FormattedProposalSectionsProps>
         </div>
       </div>
 
-      {/* Objectives */}
       {formatted.objectives.length > 0 && (
         <div>
           <span style={labelStyle}>Objectives</span>
@@ -83,10 +82,10 @@ export const FormattedProposalSections: React.FC<FormattedProposalSectionsProps>
               paddingLeft: '1.25rem',
               fontSize: '0.88rem',
               lineHeight: 1.65,
-              color: 'var(--color-text-primary)',
+              color: 'var(--text-primary)',
               display: 'flex',
               flexDirection: 'column',
-              gap: '0.25rem',
+              gap: '0.28rem',
             }}
           >
             {formatted.objectives.map((obj, i) => (
@@ -96,17 +95,16 @@ export const FormattedProposalSections: React.FC<FormattedProposalSectionsProps>
         </div>
       )}
 
-      {/* Event Details & Execution Plan */}
       {formatted.eventDetails.length > 0 && (
         <div>
-          <span style={labelStyle}>Event Details & Execution Plan</span>
+          <span style={labelStyle}>Event Details &amp; Execution Plan</span>
           <ol
             style={{
               margin: 0,
               paddingLeft: '1.25rem',
               fontSize: '0.88rem',
               lineHeight: 1.65,
-              color: 'var(--color-text-primary)',
+              color: 'var(--text-primary)',
               display: 'flex',
               flexDirection: 'column',
               gap: '0.35rem',
@@ -119,39 +117,32 @@ export const FormattedProposalSections: React.FC<FormattedProposalSectionsProps>
         </div>
       )}
 
-      {/* Volunteer / Judge Roles (if extracted from proposal) */}
       {formatted.roles.length > 0 && (
         <div>
-          <span style={labelStyle}>Volunteer & Judge Roles</span>
+          <span style={labelStyle}>Volunteer &amp; Judge Roles</span>
           <div
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '0.75rem',
+              gap: '0.7rem',
             }}
           >
             {formatted.roles.map((r, i) => (
-              <div
-                key={i}
-                style={{
-                  backgroundColor: '#F8FAFC',
-                  border: '1px solid var(--color-border)',
-                  padding: '0.75rem 0.9rem',
-                }}
-              >
+              <div key={i} className="studio-well" style={{ padding: '0.8rem 0.95rem' }}>
                 <div
+                  className="font-mono"
                   style={{
-                    fontSize: '0.76rem',
+                    fontSize: '0.72rem',
                     fontWeight: 700,
-                    color: 'var(--color-navy)',
+                    color: 'var(--accent-text)',
                     textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
+                    letterSpacing: '0.05em',
                     marginBottom: '0.25rem',
                   }}
                 >
                   {r.label}
                 </div>
-                <div style={{ fontSize: '0.83rem', lineHeight: 1.5, color: 'var(--color-text-secondary)' }}>
+                <div style={{ fontSize: '0.83rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}>
                   {renderTextWithLinks(r.description)}
                 </div>
               </div>
@@ -160,61 +151,34 @@ export const FormattedProposalSections: React.FC<FormattedProposalSectionsProps>
         </div>
       )}
 
-      {/* Structured Judging / Evaluation Rubric (if present) */}
       {formatted.rubric && formatted.rubric.criteria.length > 0 && (
         <div>
           <span style={labelStyle}>
-            Judging & Evaluation Rubric{formatted.rubric.totalPoints ? ` (${formatted.rubric.totalPoints})` : ''}
+            Judging &amp; Evaluation Rubric{formatted.rubric.totalPoints ? ` (${formatted.rubric.totalPoints})` : ''}
           </span>
           {formatted.rubric.note && (
-            <p style={{ margin: '0 0 0.5rem', fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
+            <p style={{ margin: '0 0 0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               {formatted.rubric.note}
             </p>
           )}
-          <div style={{ overflowX: 'auto', border: '1px solid var(--color-border)' }}>
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                fontSize: '0.8rem',
-                backgroundColor: '#FFFFFF',
-              }}
-            >
+          <div className="studio-well" style={{ overflowX: 'auto' }}>
+            <table className="studio-table" style={{ fontSize: '0.78rem' }}>
               <thead>
-                <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid var(--color-border)' }}>
-                  <th style={{ textAlign: 'left', padding: '0.6rem 0.75rem', color: 'var(--color-navy)', fontWeight: 700, width: '18%' }}>
-                    Criteria
-                  </th>
-                  <th style={{ textAlign: 'left', padding: '0.6rem 0.75rem', color: '#166534', fontWeight: 700, width: '20.5%' }}>
-                    Excellent
-                  </th>
-                  <th style={{ textAlign: 'left', padding: '0.6rem 0.75rem', color: '#1E40AF', fontWeight: 700, width: '20.5%' }}>
-                    Good
-                  </th>
-                  <th style={{ textAlign: 'left', padding: '0.6rem 0.75rem', color: '#92400E', fontWeight: 700, width: '20.5%' }}>
-                    Satisfactory
-                  </th>
-                  <th style={{ textAlign: 'left', padding: '0.6rem 0.75rem', color: '#991B1B', fontWeight: 700, width: '20.5%' }}>
-                    Needs Improvement
-                  </th>
+                <tr>
+                  <th style={{ width: '18%' }}>Criteria</th>
+                  <th style={{ color: 'var(--sig-emerald-text)', width: '20.5%' }}>Excellent</th>
+                  <th style={{ color: 'var(--accent-text)', width: '20.5%' }}>Good</th>
+                  <th style={{ color: 'var(--sig-amber-text)', width: '20.5%' }}>Satisfactory</th>
+                  <th style={{ color: 'var(--sig-rose-text)', width: '20.5%' }}>Needs Improvement</th>
                 </tr>
               </thead>
               <tbody>
                 {formatted.rubric.criteria.map((row, idx) => (
-                  <tr
-                    key={idx}
-                    style={{
-                      borderBottom:
-                        formatted.rubric && idx < formatted.rubric.criteria.length - 1
-                          ? '1px solid #E2E8F0'
-                          : 'none',
-                      verticalAlign: 'top',
-                    }}
-                  >
-                    <td style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: 'var(--color-navy)' }}>
+                  <tr key={idx} style={{ verticalAlign: 'top' }}>
+                    <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                       <div>{row.category}</div>
                       {row.points && (
-                        <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 500, marginTop: '0.1rem' }}>
+                        <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 2 }}>
                           {row.points}
                         </div>
                       )}
@@ -222,10 +186,13 @@ export const FormattedProposalSections: React.FC<FormattedProposalSectionsProps>
                     {[0, 1, 2, 3].map((tierIdx) => {
                       const tier = row.tiers[tierIdx];
                       return (
-                        <td key={tierIdx} style={{ padding: '0.65rem 0.75rem', color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
+                        <td key={tierIdx} style={{ color: 'var(--text-secondary)', lineHeight: 1.45 }}>
                           {tier ? (
                             <div>
-                              <strong style={{ color: 'var(--color-navy)', fontSize: '0.74rem', display: 'block', marginBottom: '0.15rem' }}>
+                              <strong
+                                className="font-mono"
+                                style={{ color: 'var(--text-primary)', fontSize: '0.72rem', display: 'block', marginBottom: '0.15rem' }}
+                              >
                                 {tier.score} pts
                               </strong>
                               <span>{tier.description}</span>
@@ -244,27 +211,20 @@ export const FormattedProposalSections: React.FC<FormattedProposalSectionsProps>
         </div>
       )}
 
-      {/* Financials / Budget (Leadership Only) */}
       {showInternalLogistics && (
         <div>
-          <span style={labelStyle}>Budget & Anticipated Costs</span>
-          <div
-            style={{
-              backgroundColor: 'var(--color-canvas)',
-              border: '1px solid var(--color-border)',
-              padding: '0.85rem 1.15rem',
-            }}
-          >
+          <span style={labelStyle}>Budget &amp; Anticipated Costs</span>
+          <div className="studio-well" style={{ padding: '0.85rem 1.05rem' }}>
             {formatted.costs.length > 0 ? (
-              <ul style={{ margin: 0, paddingLeft: '1.15rem', fontSize: '0.85rem', lineHeight: 1.6 }}>
+              <ul style={{ margin: 0, paddingLeft: '1.15rem', fontSize: '0.85rem', lineHeight: 1.6, color: 'var(--text-primary)' }}>
                 {formatted.costs.map((c, i) => (
-                  <li key={i} style={{ fontFamily: /\d+/.test(c) ? 'monospace' : 'inherit' }}>
+                  <li key={i} style={{ fontFamily: /\d+/.test(c) ? 'var(--font-mono)' : 'inherit' }}>
                     {c}
                   </li>
                 ))}
               </ul>
             ) : (
-              <span style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
                 No monetary costs expected.
               </span>
             )}
@@ -272,11 +232,10 @@ export const FormattedProposalSections: React.FC<FormattedProposalSectionsProps>
         </div>
       )}
 
-      {/* School Facilities & Support Needed (Leadership Only) */}
       {showInternalLogistics && formatted.needsFromSchool.length > 0 && (
         <div>
-          <span style={labelStyle}>School Facilities & Support Needed</span>
-          <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: '0.85rem', lineHeight: 1.6 }}>
+          <span style={labelStyle}>School Facilities &amp; Support Needed</span>
+          <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: '0.85rem', lineHeight: 1.6, color: 'var(--text-primary)' }}>
             {formatted.needsFromSchool.map((need, i) => (
               <li key={i}>{renderTextWithLinks(need)}</li>
             ))}
@@ -284,13 +243,12 @@ export const FormattedProposalSections: React.FC<FormattedProposalSectionsProps>
         </div>
       )}
 
-      {/* Recognition & Awards */}
       {formatted.awards && (
         <div>
           <span style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Award size={13} /> Recognition & Awards
+            <Award size={13} /> Recognition &amp; Awards
           </span>
-          <div style={{ fontSize: '0.85rem', color: 'var(--color-text-primary)', lineHeight: 1.55 }}>
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-primary)', lineHeight: 1.55 }}>
             {renderTextWithLinks(formatted.awards)}
           </div>
         </div>

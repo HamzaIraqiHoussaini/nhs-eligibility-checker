@@ -1,24 +1,24 @@
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
-import { X, Lock, Mail, AlertCircle } from 'lucide-react';
-import { TermsAndPrivacyModal } from '../legal/TermsAndPrivacyModal';
+import { X, Lock, Mail, AlertCircle, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import type { UserRole } from '../../types/nhs';
 import { recordLoginEvent } from '../../lib/authTracking';
+import { StatusPill } from '../ui/StudioPrimitives';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: (role?: UserRole) => void;
+  onNavigate?: (tab: 'terms' | 'privacy') => void;
 }
 
-export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => {
+export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess, onNavigate }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
-  const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy'>('terms');
   const { refreshProfile } = useAuth();
 
   if (!isOpen) return null;
@@ -40,7 +40,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         let raw = (error.message || '').trim();
         const status = (error as any)?.status;
 
-        // Never allow literal '{}', '[]', or empty objects to propagate
         if (raw === '{}' || raw === '[]' || raw === 'null' || raw === 'undefined') {
           raw = '';
         }
@@ -59,12 +58,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       }
 
       if (data?.user) {
-        // Fire telemetry in background so it never blocks or delays login completion
         recordLoginEvent(data.user.id, cleanEmail).catch((telemetryErr) => {
           console.warn('[CAS NHS] Non-blocking login event logging notice:', telemetryErr);
         });
 
-        // Fast synchronous-ready profile refresh using the live user from sign in
         const loadedProfile = await refreshProfile(data.user);
 
         const resolvedRole: UserRole =
@@ -97,51 +94,49 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   };
 
   return (
-    <div className="drawer-backdrop" onClick={onClose}>
+    <div className="studio-modal-backdrop" onClick={onClose}>
       <div
-        className="sharp-card"
-        style={{
-          width: '100%',
-          maxWidth: '450px',
-          margin: 'auto',
-          backgroundColor: 'var(--color-surface)',
-          borderTop: '3px solid var(--color-gold)',
-          padding: '2.25rem 2rem',
-          position: 'relative',
-        }}
+        className="studio-modal"
+        style={{ maxWidth: '450px', padding: '1.85rem', position: 'relative' }}
         onClick={(e) => e.stopPropagation()}
       >
         <button
+          type="button"
           onClick={onClose}
-          style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}
+          aria-label="Close sign in dialog"
+          className="studio-btn-ghost"
+          style={{ position: 'absolute', top: '1rem', right: '1rem', padding: '0.35rem' }}
         >
-          <X size={20} />
+          <X size={17} />
         </button>
 
-        <div style={{ textAlign: 'left', marginBottom: '1.75rem', borderBottom: '1px solid var(--color-border)', paddingBottom: '1.25rem' }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-secondary)', marginBottom: '0.35rem' }}>
-            Casablanca American School · CAS NHS
-          </div>
-          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.85rem', fontWeight: 400, color: 'var(--color-navy)', margin: '0 0 0.25rem', letterSpacing: '-0.01em' }}>
-            Sign In to Member Portal
+        <div style={{ marginBottom: '1.35rem' }}>
+          <StatusPill tone="cobalt" dot style={{ marginBottom: '0.75rem' }}>
+            CAS NHS Member Portal
+          </StatusPill>
+          <h2 className="font-display" style={{ margin: '0 0 0.3rem', fontSize: '1.6rem', fontWeight: 700 }}>
+            Sign In to Chapter Portal
           </h2>
-          <p style={{ fontSize: '0.84rem', color: 'var(--color-text-secondary)', margin: 0 }}>
+          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
             Enter your CAS email and chapter access code to continue.
           </p>
         </div>
 
         {errorMsg && (
-          <div style={{
-            padding: '0.75rem 1rem',
-            backgroundColor: 'var(--color-terracotta-bg)',
-            border: '1px solid #FECACA',
-            color: 'var(--color-terracotta-text)',
-            fontSize: '0.82rem',
-            marginBottom: '1rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-          }}>
+          <div
+            style={{
+              padding: '0.75rem 0.9rem',
+              backgroundColor: 'var(--sig-rose-bg)',
+              border: '1px solid var(--sig-rose-border)',
+              borderRadius: '12px',
+              color: 'var(--sig-rose-text)',
+              fontSize: '0.82rem',
+              marginBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
             <AlertCircle size={16} style={{ flexShrink: 0 }} />
             <span>{errorMsg}</span>
           </div>
@@ -149,101 +144,120 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
-              CAS Student / Faculty Email
+            <label className="studio-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
+              CAS Email
             </label>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <Mail size={16} style={{ position: 'absolute', left: '0.75rem', color: 'var(--color-text-muted)' }} />
+              <Mail size={15} style={{ position: 'absolute', left: '0.85rem', color: 'var(--text-muted)' }} />
               <input
                 type="email"
                 required
+                className="studio-input"
                 placeholder="username@cas.ac.ma"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: '0px',
-                  fontSize: '0.85rem',
-                  outline: 'none',
-                }}
+                style={{ paddingLeft: '2.35rem' }}
               />
             </div>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
+            <label className="studio-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
               Chapter Access Code
             </label>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <Lock size={16} style={{ position: 'absolute', left: '0.75rem', color: 'var(--color-text-muted)' }} />
+              <Lock size={15} style={{ position: 'absolute', left: '0.85rem', color: 'var(--text-muted)' }} />
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 required
-                placeholder="Enter 20-30 character code..."
+                className="studio-input font-mono"
+                placeholder="Enter your access code..."
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: '0px',
-                  fontSize: '0.85rem',
-                  outline: 'none',
-                  letterSpacing: '0.04em',
-                }}
+                style={{ paddingLeft: '2.35rem', paddingRight: '2.5rem' }}
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide access code' : 'Show access code'}
+                className="studio-btn-ghost"
+                style={{ position: 'absolute', right: '0.35rem', padding: '0.3rem' }}
+              >
+                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
             </div>
           </div>
 
-          <div style={{ padding: '0.65rem 0.85rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', fontSize: '0.74rem', color: 'var(--color-text-muted)', lineHeight: '1.45' }}>
+          <div
+            className="studio-well"
+            style={{
+              padding: '0.78rem 0.95rem',
+              fontSize: '0.76rem',
+              color: 'var(--text-secondary)',
+              lineHeight: 1.5,
+            }}
+          >
             <div style={{ marginBottom: '0.35rem' }}>
-              <strong>Invitation-only portal:</strong> Access codes are generated by Leadership. Once logged in, you can update your code at any time.
+              <strong style={{ color: 'var(--text-primary)' }}>Invitation-only workspace:</strong> Access codes are provisioned by Chapter Leadership and can be personalized anytime.
             </div>
-            <div style={{ borderTop: '1px dashed var(--color-border)', paddingTop: '0.35rem', color: '#475569' }}>
-              By using this platform or signing in, you automatically accept the{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setLegalModalTab('terms');
-                  setIsLegalModalOpen(true);
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.4rem' }}>
+              By signing in, you accept the{' '}
+              <a
+                href="/terms"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    onClose();
+                    if (onNavigate) {
+                      onNavigate('terms');
+                    } else {
+                      window.history.pushState({ tab: 'terms' }, '', '/terms');
+                      window.dispatchEvent(new PopStateEvent('popstate'));
+                    }
+                  }
                 }}
-                style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--color-oxford)', textDecoration: 'underline', cursor: 'pointer', fontSize: 'inherit', fontWeight: 600 }}
+                style={{
+                  color: 'var(--accent-text)',
+                  textDecoration: 'underline',
+                  fontSize: 'inherit',
+                  fontWeight: 600,
+                }}
               >
                 Terms of Use
-              </button>{' '}
+              </a>{' '}
               and{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setLegalModalTab('privacy');
-                  setIsLegalModalOpen(true);
+              <a
+                href="/privacy"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    onClose();
+                    if (onNavigate) {
+                      onNavigate('privacy');
+                    } else {
+                      window.history.pushState({ tab: 'privacy' }, '', '/privacy');
+                      window.dispatchEvent(new PopStateEvent('popstate'));
+                    }
+                  }
                 }}
-                style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--color-oxford)', textDecoration: 'underline', cursor: 'pointer', fontSize: 'inherit', fontWeight: 600 }}
+                style={{
+                  color: 'var(--accent-text)',
+                  textDecoration: 'underline',
+                  fontSize: 'inherit',
+                  fontWeight: 600,
+                }}
               >
                 Privacy Policy
-              </button>
-              . Whichever account performs actions on this portal, the account holder is held strictly accountable. Passcodes must remain secure and any compromise must be reported immediately.
+              </a>
+              . Account holders are held accountable for all activity performed under their credentials.
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={loading}
-            style={{ width: '100%', justifyContent: 'center', marginTop: '0.25rem', padding: '0.65rem' }}
-          >
-            {loading ? 'Authenticating...' : 'Sign In'}
+          <button type="submit" className="studio-btn-primary w-full" disabled={loading} style={{ padding: '0.72rem 1rem' }}>
+            <span>{loading ? 'Authenticating...' : 'Sign In to Portal'}</span>
+            {!loading && <ArrowRight size={15} />}
           </button>
         </form>
-
-        {/* Legal Terms & Privacy Modal */}
-        <TermsAndPrivacyModal
-          isOpen={isLegalModalOpen}
-          onClose={() => setIsLegalModalOpen(false)}
-          defaultTab={legalModalTab}
-        />
       </div>
     </div>
   );

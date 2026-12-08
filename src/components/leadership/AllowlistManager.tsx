@@ -18,6 +18,7 @@ import {
   Check,
   X,
 } from 'lucide-react';
+import { SegmentedControl, StatusPill, EmptyCanvas } from '../ui/StudioPrimitives';
 
 function generateAccessCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -580,28 +581,33 @@ export const AllowlistManager: React.FC = () => {
   const archivedEntries = entries.filter((e) => ['past_leadership', 'past_member', 'past_supervisor', 'kicked_out'].includes(e.role));
 
   return (
-    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '1.5rem 0 3rem' }}>
-      
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem', paddingBottom: '2.5rem' }}>
+      {/* Top Action Strip (under App's People Studio header) */}
+      <div
+        className="studio-card"
+        style={{
+          padding: '1.15rem 1.35rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '1rem',
+        }}
+      >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-oxford)', fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>
-            <ShieldCheck size={16} /> Access Control & Governance
+          <div className="studio-eyebrow" style={{ color: 'var(--accent-text)', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+            <ShieldCheck size={14} /> Onboarding &amp; Access Governance
           </div>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.4rem', color: 'var(--color-navy)', margin: 0 }}>
-            Member Onboarding & Account Management
-          </h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.92rem', marginTop: '0.35rem' }}>
-            Provision one-time codes, manage leadership promotions, and view chapter account archives.
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', marginTop: '0.25rem', marginBottom: 0 }}>
+            Provision one-time passcodes, manage leadership promotions, and inspect archived chapter accounts.
           </p>
         </div>
 
-        {/* Self Demotion for non-superadmin Leaders */}
         {!isSuperadmin && (
           <button
             type="button"
-            className="btn-secondary"
-            style={{ fontSize: '0.82rem', color: 'var(--color-terracotta)' }}
+            className="studio-btn-danger"
+            style={{ fontSize: '0.8rem' }}
             onClick={handleSelfDemote}
             title="Step down to Past Leader status"
           >
@@ -611,133 +617,100 @@ export const AllowlistManager: React.FC = () => {
       </div>
 
       {errorMsg && (
-        <div style={{ padding: '0.75rem 1rem', backgroundColor: 'var(--color-terracotta-bg)', border: '1px solid #FECACA', color: 'var(--color-terracotta-text)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
+        <div className="studio-card" style={{ padding: '0.85rem 1rem', backgroundColor: 'var(--sig-rose-bg)', borderColor: 'var(--sig-rose-border)', color: 'var(--sig-rose-text)', fontSize: '0.85rem' }}>
           {errorMsg}
         </div>
       )}
 
-      {/* Stitch System Status Metric Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-surface-container-highest divide-y sm:divide-y-0 sm:divide-x divide-surface-container-highest bg-surface-container-lowest mb-8">
-        <div className="p-5">
-          <div className="font-label-sm text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1">
-            Active Inducted Members
-          </div>
-          <div className="font-display text-3xl text-primary font-normal">
+      {/* Telemetry Metric Strip */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
+          gap: '0.85rem',
+        }}
+      >
+        <div className="studio-card" style={{ padding: '1.15rem 1.25rem' }}>
+          <div className="studio-label" style={{ marginBottom: '0.3rem' }}>Active Inducted Members</div>
+          <div className="font-display tabular-nums" style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.05 }}>
             {activeEntries.filter((e) => e.role === 'member').length}
           </div>
-          <div className="text-xs text-on-surface-variant mt-1">Good chapter standing</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>Good chapter standing</div>
         </div>
 
-        <div className="p-5">
-          <div className="font-label-sm text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1">
-            Leadership Core
-          </div>
-          <div className="font-display text-3xl text-primary font-normal">
+        <div className="studio-card" style={{ padding: '1.15rem 1.25rem' }}>
+          <div className="studio-label" style={{ marginBottom: '0.3rem', color: 'var(--accent-text)' }}>Leadership Core</div>
+          <div className="font-display tabular-nums" style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--accent-text)', lineHeight: 1.05 }}>
             {activeEntries.filter((e) => e.role === 'leadership').length}
           </div>
-          <div className="text-xs text-on-surface-variant mt-1">Active executive council</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>Active executive council</div>
         </div>
 
-        <div className="p-5">
-          <div className="font-label-sm text-[11px] uppercase tracking-wider text-secondary font-semibold mb-1">
-            Faculty &amp; Administrators
-          </div>
-          <div className="font-display text-3xl text-secondary font-normal">
+        <div className="studio-card" style={{ padding: '1.15rem 1.25rem' }}>
+          <div className="studio-label" style={{ marginBottom: '0.3rem' }}>Faculty &amp; Administrators</div>
+          <div className="font-display tabular-nums" style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--sig-emerald-text)', lineHeight: 1.05 }}>
             {activeEntries.filter((e) => e.role === 'supervisor' || e.role === 'administrator').length}
           </div>
-          <div className="text-xs text-on-surface-variant mt-1">Advisors &amp; Executive reviewers</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>Advisors &amp; Executive reviewers</div>
         </div>
 
-        <div className="p-5">
-          <div className="font-label-sm text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold mb-1">
-            Archived Accounts
-          </div>
-          <div className="font-display text-3xl text-on-surface-variant font-normal">
+        <div className="studio-card" style={{ padding: '1.15rem 1.25rem' }}>
+          <div className="studio-label" style={{ marginBottom: '0.3rem' }}>Archived Accounts</div>
+          <div className="font-display tabular-nums" style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-secondary)', lineHeight: 1.05 }}>
             {archivedEntries.length}
           </div>
-          <div className="text-xs text-on-surface-variant mt-1">Alumni, past leaders &amp; exits</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>Alumni, past leaders &amp; exits</div>
         </div>
       </div>
 
-      {/* Provision Form */}
-      <div className="sharp-card" style={{ padding: '1.75rem', marginBottom: '2rem' }}>
-        <div style={{ marginBottom: '1.25rem' }}>
-          <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.3rem', color: 'var(--color-navy)', margin: '0 0 0.35rem' }}>
+      {/* Onboarding Workbench Card */}
+      <div className="studio-card" style={{ padding: '1.45rem 1.55rem' }}>
+        <div style={{ marginBottom: '1.15rem' }}>
+          <h3 className="font-display" style={{ fontSize: '1.22rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.3rem' }}>
             Onboard New Student, Chapter Advisor or Administrator
           </h3>
-          <p style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', margin: 0, lineHeight: '1.4' }}>
-            To designate Chapter Leadership officers, onboard them as a <strong>Member (Student)</strong> first, then click <strong>"Promote to Leader"</strong> in the active accounts table below.
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+            To designate Chapter Leadership officers, onboard them as a <strong>Member (Student)</strong> first, then click <strong>&ldquo;Promote to Leader&rdquo;</strong> in the active accounts table below.
           </p>
         </div>
-        <form onSubmit={handleAuthorizeAndGenerate} style={{ display: 'grid', gridTemplateColumns: (role === 'supervisor' || role === 'administrator') ? '1.8fr 1.2fr 1.2fr 1.1fr auto' : '1.8fr 1.1fr 1.1fr 1.1fr 0.9fr auto', gap: '0.75rem', alignItems: 'flex-end' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-              CAS Email *
-            </label>
-            <input
-              type="email"
-              required
-              placeholder="name@cas.ac.ma"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }}
-            />
+
+        <form
+          onSubmit={handleAuthorizeAndGenerate}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+            gap: '0.75rem',
+            alignItems: 'flex-end',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <label className="studio-label" style={{ display: 'block', marginBottom: '0.3rem' }}>CAS Email *</label>
+            <input type="email" required className="studio-input" placeholder="name@cas.ac.ma" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-              First Name *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="First Name"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }}
-            />
+          <div style={{ minWidth: 0 }}>
+            <label className="studio-label" style={{ display: 'block', marginBottom: '0.3rem' }}>First Name *</label>
+            <input type="text" required className="studio-input" placeholder="First Name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
           </div>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-              Last Name *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="Last Name"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }}
-            />
+          <div style={{ minWidth: 0 }}>
+            <label className="studio-label" style={{ display: 'block', marginBottom: '0.3rem' }}>Last Name *</label>
+            <input type="text" required className="studio-input" placeholder="Last Name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
           </div>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-              Role *
-            </label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
-              style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }}
-            >
+          <div style={{ minWidth: 0 }}>
+            <label className="studio-label" style={{ display: 'block', marginBottom: '0.3rem' }}>Role *</label>
+            <select className="studio-input" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
               <option value="member">Member (Student)</option>
               <option value="supervisor">Supervisor (Faculty Advisor)</option>
               <option value="administrator">Administrator (Executive Reviewer)</option>
             </select>
           </div>
 
-          {/* Grade Level: Only displayed for student roles, never for supervisors or administrators */}
           {role !== 'supervisor' && role !== 'administrator' && (
-            <div>
-              <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-                Grade Level *
-              </label>
-              <select
-                value={studentGrade}
-                onChange={(e) => setStudentGrade(Number(e.target.value))}
-                style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }}
-              >
+            <div style={{ minWidth: 0 }}>
+              <label className="studio-label" style={{ display: 'block', marginBottom: '0.3rem' }}>Grade Level *</label>
+              <select className="studio-input" value={studentGrade} onChange={(e) => setStudentGrade(Number(e.target.value))}>
                 <option value={10}>Grade 10</option>
                 <option value={11}>Grade 11</option>
                 <option value={12}>Grade 12</option>
@@ -745,13 +718,14 @@ export const AllowlistManager: React.FC = () => {
             </div>
           )}
 
-          <button type="submit" className="btn-primary" disabled={provisioning} style={{ padding: '0.55rem 1rem' }}>
+          <button type="submit" className="studio-btn-primary" disabled={provisioning} style={{ padding: '0.58rem 1rem', justifyContent: 'center', whiteSpace: 'nowrap' }}>
             <UserPlus size={14} />
             {provisioning ? 'Generating...' : 'Authorize & Generate Code'}
           </button>
         </form>
+
         {(role === 'supervisor' || role === 'administrator') && (
-          <div style={{ marginTop: '0.65rem', fontSize: '0.75rem', color: 'var(--color-oxford)', fontStyle: 'italic' }}>
+          <div style={{ marginTop: '0.75rem', fontSize: '0.76rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
             {role === 'administrator'
               ? 'Chapter Administrators hold executive review privileges. No high school grade level will be assigned.'
               : 'Chapter Supervisors are faculty teachers. No high school grade level will be assigned.'}
@@ -760,30 +734,20 @@ export const AllowlistManager: React.FC = () => {
       </div>
 
       {/* Tabs: Active Accounts vs Archive */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--color-border)', marginBottom: '1.25rem' }}>
-        <button
-          type="button"
-          className={`filter-chip ${viewTab === 'active' ? 'active' : ''}`}
-          style={{ padding: '0.55rem 1.15rem' }}
-          onClick={() => setViewTab('active')}
-        >
-          Active Chapter Accounts ({activeEntries.length})
-        </button>
-
-        <button
-          type="button"
-          className={`filter-chip ${viewTab === 'archived' ? 'active' : ''}`}
-          style={{ padding: '0.55rem 1.15rem' }}
-          onClick={() => setViewTab('archived')}
-        >
-          <Archive size={13} style={{ display: 'inline', marginRight: '4px' }} />
-          Account Archive ({archivedEntries.length})
-        </button>
+      <div>
+        <SegmentedControl<'active' | 'archived'>
+          options={[
+            { value: 'active', label: 'Active Chapter Accounts', count: activeEntries.length },
+            { value: 'archived', label: 'Account Archive', count: archivedEntries.length, icon: <Archive size={13} /> },
+          ]}
+          value={viewTab}
+          onChange={(val) => setViewTab(val)}
+        />
       </div>
 
-      {/* Roster Table */}
-      <div className="roster-table-wrapper">
-        <table className="roster-table">
+      {/* Account Directory Table */}
+      <div className="studio-card" style={{ padding: 0, overflowX: 'auto' }}>
+        <table className="studio-table">
           <thead>
             <tr>
               <th>Account</th>
@@ -795,15 +759,15 @@ export const AllowlistManager: React.FC = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={4} style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>
+                <td colSpan={4} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
                   Loading accounts...
                 </td>
               </tr>
             ) : viewTab === 'active' ? (
               activeEntries.length === 0 ? (
                 <tr>
-                  <td colSpan={4} style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>
-                    No active members found.
+                  <td colSpan={4} style={{ padding: '2rem' }}>
+                    <EmptyCanvas icon={<UserPlus size={22} />} title="No active members" description="Provision a member above to grant portal access." />
                   </td>
                 </tr>
               ) : (
@@ -814,67 +778,48 @@ export const AllowlistManager: React.FC = () => {
                   return (
                     <tr key={item.email}>
                       <td>
-                        <div style={{ fontWeight: 600, color: 'var(--color-navy)' }}>{item.email}</div>
+                        <div className="font-mono" style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.84rem' }}>{item.email}</div>
                       </td>
-                      <td>{getEntryDisplayName(item)}</td>
+                      <td style={{ color: 'var(--text-secondary)' }}>{getEntryDisplayName(item)}</td>
                       <td>
-                        <span
-                          className="grade-badge"
-                          style={{
-                            textTransform: 'capitalize',
-                            backgroundColor:
-                              item.role === 'administrator'
-                                ? '#EEF2FF'
-                                : item.role === 'leadership'
-                                ? 'var(--color-gold-bg)'
-                                : item.role === 'supervisor'
-                                ? '#F0F9FF'
-                                : undefined,
-                            color:
-                              item.role === 'administrator'
-                                ? '#4338CA'
-                                : item.role === 'leadership'
-                                ? 'var(--color-gold-text)'
-                                : item.role === 'supervisor'
-                                ? 'var(--color-oxford)'
-                                : undefined,
-                            border:
-                              item.role === 'administrator'
-                                ? '1px solid #C7D2FE'
-                                : item.role === 'leadership'
-                                ? '1px solid var(--color-gold)'
-                                : item.role === 'supervisor'
-                                ? '1px solid #BAE6FD'
-                                : undefined,
-                            fontWeight: item.role === 'administrator' || item.role === 'leadership' ? 700 : 500,
-                          }}
+                        <StatusPill
+                          tone={
+                            item.role === 'administrator'
+                              ? 'amber'
+                              : item.role === 'leadership'
+                              ? 'cobalt'
+                              : item.role === 'supervisor'
+                              ? 'emerald'
+                              : 'neutral'
+                          }
+                          style={{ textTransform: 'capitalize' }}
                         >
                           {item.role === 'administrator' ? 'Administrator' : item.role}
-                        </span>
+                        </StatusPill>
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                          {/* Reset Code Button */}
+                        <div style={{ display: 'inline-flex', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
                           {canResetThisCode ? (
                             <button
-                              className="btn-inspect"
-                              style={{ color: 'var(--color-oxford)' }}
+                              type="button"
+                              className="studio-btn-secondary"
+                              style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
                               title="Generate a new one-time passcode for this member"
                               onClick={() => handleResetCode(item)}
                             >
                               <RefreshCw size={12} /> Reset Code
                             </button>
                           ) : (
-                            <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontStyle: 'italic', padding: '0.2rem 0.4rem' }}>
+                            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.2rem 0.4rem' }}>
                               Protected (Superadmin only)
                             </span>
                           )}
 
-                          {/* Promote Member to Leadership */}
                           {item.role === 'member' && (
                             <button
-                              className="btn-inspect"
-                              style={{ color: 'var(--color-gold-text)' }}
+                              type="button"
+                              className="studio-btn-secondary"
+                              style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem', color: 'var(--accent-text)', borderColor: 'var(--accent-border)' }}
                               title="Promote this member to chapter leadership"
                               onClick={() => handlePromoteToLeadership(item)}
                             >
@@ -882,22 +827,22 @@ export const AllowlistManager: React.FC = () => {
                             </button>
                           )}
 
-                          {/* Archive Options */}
                           {item.email.toLowerCase() !== SUPERADMIN_EMAIL && (
                             <button
-                              className="btn-inspect"
-                              style={{ color: 'var(--color-terracotta)' }}
+                              type="button"
+                              className="studio-btn-danger"
+                              style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
                               onClick={() => handleArchiveAccount(item.email, item.role === 'leadership' ? 'past_leadership' : 'kicked_out')}
                             >
                               {item.role === 'leadership' ? 'Demote to Past Leader' : 'Dismiss / Kick Out'}
                             </button>
                           )}
 
-                          {/* Permanent Delete for Superadmin */}
                           {isSuperadmin && item.email.toLowerCase() !== SUPERADMIN_EMAIL && (
                             <button
-                              className="btn-inspect"
-                              style={{ color: 'var(--color-terracotta)', borderColor: 'var(--color-terracotta)', fontWeight: 700 }}
+                              type="button"
+                              className="studio-btn-danger"
+                              style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem', fontWeight: 700 }}
                               title="Permanently erase account from system (Superadmin exclusive)"
                               onClick={() => handlePermanentlyDeleteAccount(item.email)}
                             >
@@ -911,30 +856,30 @@ export const AllowlistManager: React.FC = () => {
                 })
               )
             ) : (
-              /* ARCHIVED VIEW */
               archivedEntries.length === 0 ? (
                 <tr>
-                  <td colSpan={4} style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>
-                    No archived accounts found.
+                  <td colSpan={4} style={{ padding: '2rem' }}>
+                    <EmptyCanvas icon={<Archive size={22} />} title="No archived accounts" description="Archived accounts and former members will appear here." />
                   </td>
                 </tr>
               ) : (
                 archivedEntries.map((item) => (
                   <tr key={item.email}>
                     <td>
-                      <div style={{ fontWeight: 600, color: 'var(--color-navy)' }}>{item.email}</div>
+                      <div className="font-mono" style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.84rem' }}>{item.email}</div>
                     </td>
-                    <td>{getEntryDisplayName(item)}</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{getEntryDisplayName(item)}</td>
                     <td>
-                      <span className="status-pill ineligible" style={{ textTransform: 'capitalize', fontSize: '0.72rem' }}>
+                      <StatusPill tone="rose" style={{ textTransform: 'capitalize' }}>
                         {item.role.replace('_', ' ')}
-                      </span>
+                      </StatusPill>
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center' }}>
+                      <div style={{ display: 'inline-flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                         <button
-                          className="btn-inspect"
-                          style={{ color: 'var(--color-sage-text)' }}
+                          type="button"
+                          className="studio-btn-secondary"
+                          style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem', color: 'var(--sig-emerald-text)', borderColor: 'var(--sig-emerald-border)' }}
                           onClick={() => handleRestoreAccount(item.email)}
                           title="Restore account back to active member standing"
                         >
@@ -943,8 +888,9 @@ export const AllowlistManager: React.FC = () => {
 
                         {isSuperadmin && item.email.toLowerCase() !== SUPERADMIN_EMAIL && (
                           <button
-                            className="btn-inspect"
-                            style={{ color: 'var(--color-terracotta)', borderColor: 'var(--color-terracotta)', fontWeight: 700 }}
+                            type="button"
+                            className="studio-btn-danger"
+                            style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem', fontWeight: 700 }}
                             onClick={() => handlePermanentlyDeleteAccount(item.email)}
                             title="Permanently purge archived account from database (Superadmin exclusive)"
                           >
@@ -981,48 +927,67 @@ export const AllowlistManager: React.FC = () => {
 
       {/* Administrator Database Enum Migration Dialog */}
       {showEnumModal && (
-        <div className="drawer-backdrop" onClick={() => setShowEnumModal(false)}>
-          <div
-            className="sharp-card"
-            style={{
-              width: '100%',
-              maxWidth: '560px',
-              margin: 'auto',
-              backgroundColor: 'var(--color-surface)',
-              padding: '2rem',
-              position: 'relative',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="studio-modal-backdrop" onClick={() => setShowEnumModal(false)}>
+          <div className="studio-modal" style={{ maxWidth: '560px', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
             <button
+              type="button"
               onClick={() => setShowEnumModal(false)}
-              style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}
+              className="studio-btn-ghost"
+              style={{ position: 'absolute', top: '1rem', right: '1rem', padding: '0.35rem', borderRadius: '9999px' }}
+              aria-label="Close dialog"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-              <div style={{ padding: '0.6rem', backgroundColor: '#EEF2FF', borderRadius: '8px', color: '#4338CA' }}>
-                <ShieldCheck size={24} />
+              <div
+                style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--accent-soft)',
+                  border: '1px solid var(--accent-border)',
+                  color: 'var(--accent-text)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <ShieldCheck size={20} />
               </div>
               <div>
-                <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem', color: 'var(--color-navy)', margin: 0 }}>
+                <h3 className="font-display" style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                   Enable Administrator Role in Supabase
                 </h3>
-                <p style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', margin: '0.2rem 0 0' }}>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0' }}>
                   One-time PostgreSQL enum type update required
                 </p>
               </div>
             </div>
 
-            <p style={{ fontSize: '0.85rem', color: 'var(--color-text-main)', lineHeight: '1.5', margin: '0 0 1rem' }}>
-              Your Supabase PostgreSQL database requires the new <strong style={{ color: '#4338CA' }}>administrator</strong> role to be added to the <code style={{ backgroundColor: '#F1F5F9', padding: '2px 6px', borderRadius: '4px' }}>user_role</code> enum before accounts can be provisioned with this role.
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', lineHeight: 1.55, margin: '0 0 1rem' }}>
+              Your Supabase PostgreSQL database requires the new <strong style={{ color: 'var(--accent-text)' }}>administrator</strong> role to be added to the{' '}
+              <code className="font-mono" style={{ backgroundColor: 'var(--bg-well)', color: 'var(--text-primary)', padding: '2px 6px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
+                user_role
+              </code>{' '}
+              enum before accounts can be provisioned with this role.
             </p>
 
-            <div style={{ backgroundColor: '#0F172A', color: '#F8FAFC', padding: '1rem', borderRadius: '6px', fontFamily: 'var(--font-mono)', fontSize: '0.82rem', position: 'relative', marginBottom: '1.25rem' }}>
-              <code>ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'administrator';</code>
+            <div
+              className="studio-well font-mono"
+              style={{
+                color: 'var(--text-primary)',
+                padding: '1rem 6.5rem 1rem 1rem',
+                fontSize: '0.82rem',
+                position: 'relative',
+                marginBottom: '1.15rem',
+                overflowX: 'auto',
+              }}
+            >
+              <code>ALTER TYPE user_role ADD VALUE IF NOT EXISTS &apos;administrator&apos;;</code>
               <button
                 type="button"
+                className={copiedSql ? 'studio-btn-primary' : 'studio-btn-secondary'}
                 onClick={() => {
                   navigator.clipboard.writeText("ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'administrator';");
                   setCopiedSql(true);
@@ -1030,45 +995,33 @@ export const AllowlistManager: React.FC = () => {
                 }}
                 style={{
                   position: 'absolute',
-                  top: '0.6rem',
-                  right: '0.6rem',
-                  backgroundColor: copiedSql ? '#10B981' : '#334155',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '4px',
-                  padding: '0.35rem 0.65rem',
-                  fontSize: '0.75rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
+                  top: '0.55rem',
+                  right: '0.55rem',
+                  padding: '0.32rem 0.65rem',
+                  fontSize: '0.74rem',
                 }}
               >
-                {copiedSql ? <Check size={14} /> : <Copy size={14} />}
+                {copiedSql ? <Check size={13} /> : <Copy size={13} />}
                 <span>{copiedSql ? 'Copied!' : 'Copy SQL'}</span>
               </button>
             </div>
 
-            <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', lineHeight: '1.5', marginBottom: '1.5rem', backgroundColor: '#F8FAFC', padding: '0.85rem', border: '1px solid var(--color-border)' }}>
-              <strong>How to activate in 10 seconds:</strong>
+            <div className="studio-well" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.55, marginBottom: '1.25rem', padding: '0.85rem 1rem' }}>
+              <strong style={{ color: 'var(--text-primary)' }}>How to activate in 10 seconds:</strong>
               <ol style={{ margin: '0.5rem 0 0 1.25rem', padding: 0 }}>
                 <li>Open your <strong>Supabase Dashboard &rarr; SQL Editor</strong>.</li>
                 <li>Paste the copied command and click <strong>Run</strong>.</li>
-                <li>Return here and click <strong>"Try Provisioning Again"</strong>!</li>
+                <li>Return here and click <strong>&ldquo;Try Provisioning Again&rdquo;</strong>!</li>
               </ol>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setShowEnumModal(false)}
-              >
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+              <button type="button" className="studio-btn-secondary" onClick={() => setShowEnumModal(false)}>
                 Close
               </button>
               <button
                 type="button"
-                className="btn-primary"
+                className="studio-btn-primary"
                 onClick={() => {
                   setShowEnumModal(false);
                   const form = document.querySelector('form');
@@ -1081,7 +1034,6 @@ export const AllowlistManager: React.FC = () => {
           </div>
         </div>
       )}
-
     </div>
   );
 };

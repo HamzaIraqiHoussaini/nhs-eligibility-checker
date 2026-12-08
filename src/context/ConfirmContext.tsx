@@ -148,32 +148,36 @@ const ConfirmDialogModal: React.FC<{
     switch (variant) {
       case 'danger':
         return {
-          icon: <ShieldAlert size={24} color="var(--color-terracotta)" />,
-          iconBg: 'var(--color-terracotta-bg)',
-          confirmBtnBg: 'var(--color-terracotta)',
-          confirmBtnColor: '#FFFFFF',
+          icon: <ShieldAlert size={20} style={{ color: 'var(--sig-rose-text)' }} />,
+          iconBg: 'var(--sig-rose-bg)',
+          iconBorder: 'var(--sig-rose-border)',
+          confirmBtnBg: 'var(--sig-rose)',
+          confirmBtnColor: '#ffffff',
         };
       case 'warning':
         return {
-          icon: <AlertTriangle size={24} color="var(--color-gold-text)" />,
-          iconBg: 'var(--color-gold-bg)',
-          confirmBtnBg: 'var(--color-gold)',
-          confirmBtnColor: '#1E293B',
+          icon: <AlertTriangle size={20} style={{ color: 'var(--sig-amber-text)' }} />,
+          iconBg: 'var(--sig-amber-bg)',
+          iconBorder: 'var(--sig-amber-border)',
+          confirmBtnBg: 'var(--sig-amber)',
+          confirmBtnColor: '#09090b',
         };
       case 'success':
         return {
-          icon: <CheckCircle2 size={24} color="var(--color-sage)" />,
-          iconBg: 'var(--color-sage-bg)',
-          confirmBtnBg: 'var(--color-oxford)',
-          confirmBtnColor: '#FFFFFF',
+          icon: <CheckCircle2 size={20} style={{ color: 'var(--sig-emerald-text)' }} />,
+          iconBg: 'var(--sig-emerald-bg)',
+          iconBorder: 'var(--sig-emerald-border)',
+          confirmBtnBg: 'var(--sig-emerald)',
+          confirmBtnColor: '#ffffff',
         };
       case 'info':
       default:
         return {
-          icon: <Info size={24} color="var(--color-oxford)" />,
-          iconBg: '#F1F5F9',
-          confirmBtnBg: 'var(--color-navy)',
-          confirmBtnColor: '#FFFFFF',
+          icon: <Info size={20} style={{ color: 'var(--accent-text)' }} />,
+          iconBg: 'var(--accent-soft)',
+          iconBorder: 'var(--accent-border)',
+          confirmBtnBg: 'var(--accent)',
+          confirmBtnColor: '#ffffff',
         };
     }
   };
@@ -182,40 +186,23 @@ const ConfirmDialogModal: React.FC<{
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
-        backdropFilter: 'blur(3px)',
-        zIndex: 99999,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1.25rem',
-      }}
+      className="studio-modal-backdrop"
+      style={{ zIndex: 99999 }}
       onClick={isAlert ? onConfirm : onCancel}
     >
       <div
-        className="sharp-card"
-        style={{
-          width: '100%',
-          maxWidth: '460px',
-          backgroundColor: '#FFFFFF',
-          border: '1px solid var(--color-border)',
-          borderRadius: '12px',
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.08)',
-          padding: '1.5rem',
-        }}
+        className="studio-modal"
+        style={{ maxWidth: '460px', padding: '1.5rem' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.9rem', marginBottom: '1rem' }}>
           <div
             style={{
-              padding: '0.65rem',
+              width: 40,
+              height: 40,
               backgroundColor: vStyles.iconBg,
+              border: `1px solid ${vStyles.iconBorder}`,
+              borderRadius: '12px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -226,11 +213,11 @@ const ConfirmDialogModal: React.FC<{
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <h3
+              className="font-display"
               style={{
-                fontFamily: 'var(--font-serif)',
-                fontSize: '1.3rem',
-                color: 'var(--color-navy)',
-                margin: '0 0 0.4rem',
+                fontSize: '1.15rem',
+                color: 'var(--text-primary)',
+                margin: '0 0 0.35rem',
                 fontWeight: 700,
                 lineHeight: 1.25,
               }}
@@ -240,9 +227,9 @@ const ConfirmDialogModal: React.FC<{
             <p
               style={{
                 fontSize: '0.86rem',
-                color: 'var(--color-text-secondary)',
+                color: 'var(--text-secondary)',
                 margin: 0,
-                lineHeight: 1.5,
+                lineHeight: 1.55,
                 whiteSpace: 'pre-line',
               }}
             >
@@ -252,29 +239,23 @@ const ConfirmDialogModal: React.FC<{
           <button
             type="button"
             onClick={isAlert ? onConfirm : onCancel}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--color-text-muted)',
-              cursor: 'pointer',
-              padding: '0.2rem',
-            }}
+            className="studio-btn-ghost"
+            style={{ padding: '0.25rem' }}
             title="Close"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {details && (
           <div
+            className="studio-well"
             style={{
-              padding: '0.75rem',
-              backgroundColor: '#F8FAFC',
-              border: '1px solid var(--color-border)',
+              padding: '0.75rem 0.9rem',
               fontSize: '0.78rem',
-              color: 'var(--color-text-muted)',
-              marginBottom: '1.25rem',
-              lineHeight: 1.45,
+              color: 'var(--text-secondary)',
+              marginBottom: '1rem',
+              lineHeight: 1.5,
             }}
           >
             {details}
@@ -285,18 +266,17 @@ const ConfirmDialogModal: React.FC<{
           style={{
             display: 'flex',
             justifyContent: 'flex-end',
-            gap: '0.75rem',
-            marginTop: '1.25rem',
-            borderTop: '1px solid var(--color-border)',
+            gap: '0.6rem',
+            marginTop: '1.15rem',
+            borderTop: '1px solid var(--border-subtle)',
             paddingTop: '1rem',
           }}
         >
           {!isAlert && (
             <button
               type="button"
-              className="btn-secondary"
+              className="studio-btn-secondary"
               onClick={onCancel}
-              style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}
             >
               {cancelText}
             </button>
@@ -305,17 +285,18 @@ const ConfirmDialogModal: React.FC<{
             type="button"
             onClick={onConfirm}
             style={{
-              padding: '0.5rem 1.25rem',
-              fontSize: '0.85rem',
+              padding: '0.54rem 1.15rem',
+              fontSize: '0.84rem',
               fontWeight: 600,
               backgroundColor: vStyles.confirmBtnBg,
               color: vStyles.confirmBtnColor,
               border: 'none',
+              borderRadius: '11px',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.4rem',
-              transition: 'all 0.15s ease',
+              transition: 'opacity 0.15s ease',
             }}
           >
             {confirmText}

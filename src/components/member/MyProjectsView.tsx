@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import { parseVolunteeringConfig, getDisplayComments } from '../../lib/projectVolunteerHelper';
 import { fetchManualParticipationLedger } from '../../lib/manualParticipationHelper';
+import { SegmentedControl, StatusPill, StudioHeader, EmptyCanvas } from '../ui/StudioPrimitives';
 
 function projectHasMonetaryCosts(project: ProjectProposal): boolean {
   if (!project.costs || project.costs.length === 0) return false;
@@ -520,7 +521,7 @@ export const MyProjectsView: React.FC = () => {
   const handleMarkCompleted = async () => {
     if (!completingProject) return;
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('project_proposals')
         .update({
           status: 'completed',
@@ -528,9 +529,13 @@ export const MyProjectsView: React.FC = () => {
           completed_notes: completeNotes.trim() || 'Project successfully executed.',
           completed_at: new Date().toISOString(),
         })
-        .eq('id', completingProject.id);
+        .eq('id', completingProject.id)
+        .select('id, status, is_completed');
 
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('Unable to mark project as completed. You may not have permission to update this project.');
+      }
 
       setCompletingProject(null);
       setCompleteNotes('');
@@ -674,57 +679,57 @@ export const MyProjectsView: React.FC = () => {
     switch (status) {
       case 'draft':
         return (
-          <span className="status-pill" style={{ backgroundColor: '#F1F5F9', color: '#475569', border: '1px solid #CBD5E1' }}>
-            <FileText size={12} /> Draft (Unsubmitted)
-          </span>
+          <StatusPill tone="neutral">
+            <FileText size={12} /> Draft
+          </StatusPill>
         );
       case 'pending_leadership':
         return (
-          <span className="status-pill" style={{ backgroundColor: '#FEF3C7', color: '#92400E', border: '1px solid #FDE68A' }}>
-            <Clock size={12} /> {isStaffOrLeadership ? 'Stage 1: Pending Leadership Review' : 'Under Review'}
-          </span>
+          <StatusPill tone="amber">
+            <Clock size={12} /> {isStaffOrLeadership ? 'Stage 1: Leadership' : 'Under Review'}
+          </StatusPill>
         );
       case 'pending_supervisor':
         return (
-          <span className="status-pill" style={{ backgroundColor: '#EFF6FF', color: '#1E3A8A', border: '1px solid #BFDBFE' }}>
-            <Clock size={12} /> {isStaffOrLeadership ? 'Stage 2: Pending NHS Supervisor Review' : 'Under Review'}
-          </span>
+          <StatusPill tone="cobalt">
+            <Clock size={12} /> {isStaffOrLeadership ? 'Stage 2: NHS Supervisor' : 'Under Review'}
+          </StatusPill>
         );
       case 'pending_administrator':
         return (
-          <span className="status-pill" style={{ backgroundColor: '#EEF2FF', color: '#4338CA', border: '1px solid #C7D2FE' }}>
-            <Clock size={12} /> {isStaffOrLeadership ? 'Stage 3: Pending Administrator Review' : 'Under Review'}
-          </span>
+          <StatusPill tone="cobalt" dot>
+            <Clock size={12} /> {isStaffOrLeadership ? 'Stage 3: Administrator' : 'Under Review'}
+          </StatusPill>
         );
       case 'approved':
         return (
-          <span className="status-pill eligible">
+          <StatusPill tone="emerald">
             <CheckCircle2 size={12} /> {isStaffOrLeadership ? 'Fully Approved' : 'Active Project'}
-          </span>
+          </StatusPill>
         );
       case 'completed':
         return (
-          <span className="status-pill" style={{ backgroundColor: '#F3E8FF', color: '#6B21A8', border: '1px solid #E9D5FF' }}>
-            <Award size={12} /> Project Completed
-          </span>
+          <StatusPill tone="cobalt">
+            <Award size={12} /> Completed
+          </StatusPill>
         );
       case 'rejected_leadership':
         return (
-          <span className="status-pill ineligible">
-            <XCircle size={12} /> {isStaffOrLeadership ? 'Rejected by Leadership' : 'Revision Needed'}
-          </span>
+          <StatusPill tone="rose">
+            <XCircle size={12} /> {isStaffOrLeadership ? 'Rejected (Stage 1)' : 'Revision Needed'}
+          </StatusPill>
         );
       case 'rejected_supervisor':
         return (
-          <span className="status-pill ineligible">
-            <XCircle size={12} /> {isStaffOrLeadership ? 'Rejected by Supervisor' : 'Revision Needed'}
-          </span>
+          <StatusPill tone="rose">
+            <XCircle size={12} /> {isStaffOrLeadership ? 'Rejected (Stage 2)' : 'Revision Needed'}
+          </StatusPill>
         );
       case 'rejected_administrator':
         return (
-          <span className="status-pill ineligible">
-            <XCircle size={12} /> {isStaffOrLeadership ? 'Rejected by Administrator' : 'Revision Needed'}
-          </span>
+          <StatusPill tone="rose">
+            <XCircle size={12} /> {isStaffOrLeadership ? 'Rejected (Stage 3)' : 'Revision Needed'}
+          </StatusPill>
         );
       default:
         return null;
@@ -732,63 +737,59 @@ export const MyProjectsView: React.FC = () => {
   };
 
   return (
-    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '1.5rem 0 3rem' }}>
-      
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--color-oxford)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>
-            Chapter Initiatives & Service
-          </div>
-          <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.4rem', color: 'var(--color-navy)', margin: 0 }}>
-            Project Proposal Hub
-          </h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.92rem', marginTop: '0.35rem' }}>
-            Submit, track, and complete official National Honor Society service projects.
-          </p>
-        </div>
-
-        {!isRestricted && (
-          <button
-            className="btn-primary"
-            disabled={currentSemesterCount >= 2}
-            title={currentSemesterCount >= 2 ? 'Semester project limit reached (max 2)' : undefined}
-            onClick={() => setIsFormOpen(true)}
-          >
-            <Plus size={16} /> Submit New Proposal
-          </button>
-        )}
-      </div>
+    <div className="studio-enter">
+      <StudioHeader
+        eyebrow="Chapter Initiatives & Service"
+        title="Opportunities & Projects"
+        subtitle="Propose service initiatives, recruit peer volunteers, and track projects through 3-stage verification."
+        actions={
+          <>
+            <StatusPill tone="neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+              Semester Led: {currentSemesterCount} / 2
+            </StatusPill>
+            {!isRestricted && (
+              <button
+                type="button"
+                className="studio-btn-primary"
+                disabled={currentSemesterCount >= 2}
+                title={currentSemesterCount >= 2 ? 'Semester project limit reached (max 2)' : undefined}
+                onClick={() => setIsFormOpen(true)}
+              >
+                <Plus size={15} /> Submit Proposal
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Pending Co-Leadership Invitations */}
       {pendingInvites.length > 0 && (
         <div
+          className="studio-card"
           style={{
-            backgroundColor: '#EFF6FF',
-            border: '2px solid #93C5FD',
-            padding: '1.25rem 1.5rem',
-            marginBottom: '1.75rem',
-            boxShadow: '0 4px 12px rgba(30, 58, 138, 0.06)',
+            backgroundColor: 'var(--accent-soft)',
+            borderColor: 'var(--accent-border)',
+            padding: '1.25rem 1.4rem',
+            marginBottom: '1.35rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.4rem' }}>
-            <Users size={18} color="var(--color-oxford)" />
-            <span style={{ fontWeight: 700, color: 'var(--color-oxford)', fontSize: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.35rem' }}>
+            <Users size={17} style={{ color: 'var(--accent-text)' }} />
+            <span className="font-display" style={{ fontWeight: 700, fontSize: '1.02rem' }}>
               Pending Co-Leadership Invitation{pendingInvites.length > 1 ? 's' : ''} ({pendingInvites.length})
             </span>
           </div>
-          <p style={{ fontSize: '0.86rem', color: '#1E3A8A', margin: '0 0 1rem', lineHeight: '1.5' }}>
-            You have been invited by a chapter member to co-lead their service project. Accepting grants you official shared leadership attribution for this semester.
+          <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0 0 0.9rem', lineHeight: 1.5 }}>
+            Accepting grants official shared leadership attribution for this semester.
           </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {pendingInvites.map((invite) => (
               <div
                 key={invite.id}
+                className="studio-card"
                 style={{
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #BFDBFE',
-                  padding: '0.85rem 1.25rem',
+                  padding: '0.85rem 1.1rem',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -797,28 +798,28 @@ export const MyProjectsView: React.FC = () => {
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 700, color: 'var(--color-navy)', fontSize: '0.95rem' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>
                     {invite.project?.project_title || 'Shared Service Project'}
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
-                    Invited by: <strong>{invite.inviter_name || invite.inviter_email || 'Member'}</strong>
-                    {invite.project?.event_date && ` • Event Date: ${invite.project.event_date}`}
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                    Invited by: <strong style={{ color: 'var(--text-secondary)' }}>{invite.inviter_name || invite.inviter_email || 'Member'}</strong>
+                    {invite.project?.event_date && ` · Event Date: ${invite.project.event_date}`}
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <button
                     type="button"
-                    className="btn-primary"
-                    style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem' }}
+                    className="studio-btn-primary"
+                    style={{ fontSize: '0.78rem', padding: '0.42rem 0.85rem' }}
                     onClick={() => handleAcceptInvite(invite.id)}
                   >
-                    <CheckCircle2 size={13} /> Accept Co-Leadership
+                    <CheckCircle2 size={13} /> Accept
                   </button>
                   <button
                     type="button"
-                    className="btn-secondary"
-                    style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem', color: 'var(--color-terracotta)', borderColor: '#FECACA' }}
+                    className="studio-btn-danger"
+                    style={{ fontSize: '0.78rem', padding: '0.42rem 0.85rem' }}
                     onClick={() => handleDeclineInvite(invite.id)}
                   >
                     <XCircle size={13} /> Decline
@@ -830,298 +831,144 @@ export const MyProjectsView: React.FC = () => {
         </div>
       )}
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--color-border)', marginBottom: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <button
-          type="button"
-          className={`filter-chip ${selectedTab === 'my_projects' ? 'active' : ''}`}
-          style={{ padding: '0.6rem 1.15rem', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-          onClick={() => setSelectedTab('my_projects')}
-        >
-          <span>My Proposals & Led Projects</span>
-          <span style={{
-            fontSize: '0.72rem',
-            padding: '0.1rem 0.45rem',
-            borderRadius: '10px',
-            backgroundColor: selectedTab === 'my_projects' ? '#FFFFFF' : '#E2E8F0',
-            color: selectedTab === 'my_projects' ? 'var(--color-navy)' : '#475569',
-            fontWeight: 700
-          }}>
-            {proposals.length}
-          </span>
-        </button>
+      {/* Segmented View Switcher + Sub-Filters */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.85rem',
+          marginBottom: '1.15rem',
+        }}
+      >
+        <SegmentedControl
+          value={selectedTab}
+          onChange={(tab) => {
+            setSelectedTab(tab);
+            if (tab === 'annual_projects') setIsEditingAnnualApp(false);
+          }}
+          options={[
+            { value: 'my_projects', label: 'My Projects', count: proposals.length },
+            { value: 'active_projects', label: recruitingActiveProjectsCount > 0 ? 'Recruiting & Active' : 'Active Projects', count: activeProjects.length },
+            { value: 'past_projects', label: 'Archive', count: pastProjects.length },
+            ...(showAnnualTab
+              ? [{ value: 'annual_projects' as const, label: 'Annual Selection', count: annualProjects.length, icon: <Star size={13} /> }]
+              : []),
+          ]}
+        />
 
-        <button
-          type="button"
-          className={`filter-chip ${selectedTab === 'active_projects' ? 'active' : ''}`}
-          style={{ padding: '0.6rem 1.15rem', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-          onClick={() => setSelectedTab('active_projects')}
-        >
-          <span>Active Projects</span>
-          <span style={{
-            fontSize: '0.72rem',
-            padding: '0.1rem 0.45rem',
-            borderRadius: '10px',
-            backgroundColor: selectedTab === 'active_projects' ? '#FFFFFF' : '#DCFCE7',
-            color: selectedTab === 'active_projects' ? '#166534' : '#15803D',
-            fontWeight: 700
-          }}>
-            {activeProjects.length}
-          </span>
-          {recruitingActiveProjectsCount > 0 && (
-            <span style={{
-              fontSize: '0.68rem',
-              padding: '0.12rem 0.45rem',
-              borderRadius: '10px',
-              backgroundColor: '#16A34A',
-              color: '#FFFFFF',
-              fontWeight: 700,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px'
-            }} title={`${recruitingActiveProjectsCount} projects recruiting volunteers now`}>
-              <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#FFFFFF' }} /> Recruiting
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`filter-chip ${selectedTab === 'past_projects' ? 'active' : ''}`}
-          style={{ padding: '0.6rem 1.15rem', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-          onClick={() => setSelectedTab('past_projects')}
-        >
-          <span>Past Projects</span>
-          <span style={{
-            fontSize: '0.72rem',
-            padding: '0.1rem 0.45rem',
-            borderRadius: '10px',
-            backgroundColor: selectedTab === 'past_projects' ? '#FFFFFF' : '#EDE9FE',
-            color: selectedTab === 'past_projects' ? '#5B21B6' : '#6D28D9',
-            fontWeight: 700
-          }}>
-            {pastProjects.length}
-          </span>
-        </button>
-
-        {showAnnualTab && (
-          <button
-            type="button"
-            className={`filter-chip ${selectedTab === 'annual_projects' ? 'active' : ''}`}
-            style={{
-              padding: '0.6rem 1.15rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              backgroundColor: selectedTab === 'annual_projects' ? '#475569' : '#F1F5F9',
-              borderColor: selectedTab === 'annual_projects' ? '#334155' : '#CBD5E1',
-              color: selectedTab === 'annual_projects' ? '#FFFFFF' : '#334155',
-              fontWeight: 600,
-            }}
-            onClick={() => {
-              setSelectedTab('annual_projects');
-              setIsEditingAnnualApp(false);
-            }}
-          >
-            <Star size={14} color={selectedTab === 'annual_projects' ? '#E2E8F0' : '#64748B'} />
-            Annual Projects ({annualProjects.length})
-            {myAnnualApp && (
-              <span
-                style={{
-                  fontSize: '0.68rem',
-                  padding: '0.1rem 0.45rem',
-                  backgroundColor: selectedTab === 'annual_projects' ? 'rgba(255,255,255,0.2)' : '#E2E8F0',
-                  color: selectedTab === 'annual_projects' ? '#FFFFFF' : '#475569',
-                  borderRadius: '10px',
-                  fontWeight: 700,
-                }}
-              >
-                {myAnnualApp.status === 'assigned' ? 'Assigned' : 'Applied'}
-              </span>
-            )}
-          </button>
-        )}
-      </div>
-
-      {/* Quick Search & Sub-Filter Bar (for QoL) */}
-      {selectedTab !== 'annual_projects' && (
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          <div style={{ position: 'relative', flex: '1', minWidth: '220px', maxWidth: '380px' }}>
-            <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
+        {selectedTab !== 'annual_projects' && (
+          <div style={{ position: 'relative', minWidth: '240px', flex: '0 1 320px' }}>
+            <Search size={14} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input
               type="text"
+              className="studio-input"
               placeholder={
                 selectedTab === 'active_projects'
-                  ? 'Search active projects by title, leader, location...'
+                  ? 'Search active projects...'
                   : selectedTab === 'past_projects'
-                  ? 'Search archived projects...'
-                  : 'Search proposals by title, leader...'
+                  ? 'Search archive...'
+                  : 'Search my proposals...'
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '0.45rem 0.75rem 0.45rem 2.2rem',
-                fontSize: '0.82rem',
-                border: '1px solid var(--color-border)',
-                borderRadius: '4px',
-                backgroundColor: '#FFFFFF',
-              }}
+              style={{ paddingLeft: '2.3rem', paddingTop: '0.44rem', paddingBottom: '0.44rem', fontSize: '0.83rem' }}
             />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                style={{ position: 'absolute', right: '0.6rem', top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', cursor: 'pointer', color: '#94A3B8', fontSize: '0.9rem' }}
-                title="Clear search"
-              >
-                ×
-              </button>
-            )}
           </div>
+        )}
+      </div>
 
-          {/* Quick Contextual Filter Chips */}
-          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            {selectedTab === 'active_projects' ? (
-              <>
-                <button
-                  type="button"
-                  className={`filter-chip ${filterSubTab === 'all' ? 'active' : ''}`}
-                  style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                  onClick={() => setFilterSubTab('all')}
-                >
-                  All ({activeProjects.length})
-                </button>
-                <button
-                  type="button"
-                  className={`filter-chip ${filterSubTab === 'recruiting' ? 'active' : ''}`}
-                  style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                  onClick={() => setFilterSubTab('recruiting')}
-                >
-                  Recruiting ({recruitingActiveProjectsCount})
-                </button>
-                <button
-                  type="button"
-                  className={`filter-chip ${filterSubTab === 'has_spots' ? 'active' : ''}`}
-                  style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                  onClick={() => setFilterSubTab('has_spots')}
-                >
-                  Has Open Spots
-                </button>
-                <button
-                  type="button"
-                  className={`filter-chip ${filterSubTab === 'my_role' ? 'active' : ''}`}
-                  style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                  onClick={() => setFilterSubTab('my_role')}
-                >
-                  My Role / Applied
-                </button>
-              </>
-            ) : selectedTab === 'past_projects' ? (
-              <>
-                <button
-                  type="button"
-                  className={`filter-chip ${filterSubTab === 'all' ? 'active' : ''}`}
-                  style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                  onClick={() => setFilterSubTab('all')}
-                >
-                  All Past ({pastProjects.length})
-                </button>
-                <button
-                  type="button"
-                  className={`filter-chip ${filterSubTab === 'my_role' ? 'active' : ''}`}
-                  style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                  onClick={() => setFilterSubTab('my_role')}
-                >
-                  Projects I Led / Volunteered
-                </button>
-              </>
-            ) : selectedTab === 'my_projects' ? (
-              <>
-                <button
-                  type="button"
-                  className={`filter-chip ${filterSubTab === 'all' ? 'active' : ''}`}
-                  style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                  onClick={() => setFilterSubTab('all')}
-                >
-                  All ({proposals.length})
-                </button>
-                <button
-                  type="button"
-                  className={`filter-chip ${filterSubTab === 'approved' ? 'active' : ''}`}
-                  style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                  onClick={() => setFilterSubTab('approved')}
-                >
-                  Approved ({proposals.filter(p => p.status === 'approved' || p.status === 'completed').length})
-                </button>
-                <button
-                  type="button"
-                  className={`filter-chip ${filterSubTab === 'pending' ? 'active' : ''}`}
-                  style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                  onClick={() => setFilterSubTab('pending')}
-                >
-                  Pending Review ({proposals.filter(p => p.status.startsWith('pending_')).length})
-                </button>
-                <button
-                  type="button"
-                  className={`filter-chip ${filterSubTab === 'revisions' ? 'active' : ''}`}
-                  style={{ fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                  onClick={() => setFilterSubTab('revisions')}
-                >
-                  Revisions Needed ({proposals.filter(p => p.status.startsWith('rejected_') || p.status === 'draft').length})
-                </button>
-              </>
-            ) : null}
-          </div>
+      {/* Contextual Sub-Filters */}
+      {selectedTab !== 'annual_projects' && (
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+          {(selectedTab === 'active_projects'
+            ? [
+                { id: 'all', label: `All (${activeProjects.length})` },
+                { id: 'recruiting', label: `Recruiting (${recruitingActiveProjectsCount})` },
+                { id: 'has_spots', label: 'Open Spots' },
+                { id: 'my_role', label: 'My Role / Applied' },
+              ]
+            : selectedTab === 'past_projects'
+            ? [
+                { id: 'all', label: `All Archive (${pastProjects.length})` },
+                { id: 'my_role', label: 'Projects I Led / Volunteered' },
+              ]
+            : [
+                { id: 'all', label: `All (${proposals.length})` },
+                { id: 'approved', label: `Approved (${proposals.filter((p) => p.status === 'approved' || p.status === 'completed').length})` },
+                { id: 'pending', label: `Pending (${proposals.filter((p) => p.status.startsWith('pending_')).length})` },
+                { id: 'revisions', label: `Revisions (${proposals.filter((p) => p.status.startsWith('rejected_') || p.status === 'draft').length})` },
+              ]
+          ).map((f) => {
+            const active = filterSubTab === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilterSubTab(f.id as any)}
+                className={`studio-segmented-btn ${active ? 'active' : ''}`}
+                style={{
+                  fontSize: '0.75rem',
+                  padding: '0.32rem 0.72rem',
+                  border: '1px solid var(--border-subtle)',
+                  backgroundColor: active ? 'var(--bg-elevated)' : 'var(--bg-well)',
+                }}
+              >
+                {f.label}
+              </button>
+            );
+          })}
         </div>
       )}
 
-      {/* Content */}
+      {/* Main Content */}
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>
-          Loading project proposals...
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
+          <div className="spinner" />
         </div>
       ) : selectedTab === 'my_projects' ? (
         filteredProposals.length === 0 ? (
           proposals.length === 0 ? (
-            <div className="sharp-card" style={{ padding: '3rem', textAlign: 'center' }}>
-              <Calendar size={36} color="var(--color-text-muted)" style={{ margin: '0 auto 1rem' }} />
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.3rem', color: 'var(--color-navy)', margin: '0 0 0.5rem' }}>
-                No Project Proposals Yet
-              </h3>
-              <p style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)', maxWidth: '440px', margin: '0 auto 1.5rem' }}>
-                You haven't submitted any project proposals for this semester. Click below to start an official proposal.
-              </p>
-              {!isRestricted && (
-                <button className="btn-primary" onClick={() => setIsFormOpen(true)}>
-                  <Plus size={16} /> Submit First Proposal
-                </button>
-              )}
-            </div>
+            <EmptyCanvas
+              icon={<Calendar size={22} />}
+              title="No Project Proposals Yet"
+              description="You haven't submitted any project proposals for this semester."
+              action={
+                !isRestricted && (
+                  <button type="button" className="studio-btn-primary" onClick={() => setIsFormOpen(true)}>
+                    <Plus size={15} /> Submit First Proposal
+                  </button>
+                )
+              }
+            />
           ) : (
-            <div className="sharp-card" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              <Filter size={32} color="#94A3B8" style={{ margin: '0 auto 0.75rem' }} />
-              <h4 style={{ color: 'var(--color-navy)', margin: '0 0 0.35rem' }}>No Proposals Match Your Search or Filter</h4>
-              <p style={{ fontSize: '0.82rem', margin: '0 0 1rem' }}>Try clearing the search query or changing your filter selection.</p>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem' }}
-                onClick={() => {
-                  setSearchQuery('');
-                  setFilterSubTab('all');
-                }}
-              >
-                Reset Filters
-              </button>
-            </div>
+            <EmptyCanvas
+              icon={<Filter size={22} />}
+              title="No Proposals Match Filters"
+              description="Try clearing your search query or switching filter tabs."
+              action={
+                <button
+                  type="button"
+                  className="studio-btn-secondary"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setFilterSubTab('all');
+                  }}
+                >
+                  Reset Filters
+                </button>
+              }
+            />
           )
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.5rem', alignItems: 'stretch' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1.15rem', alignItems: 'stretch' }}>
             {filteredProposals.map((project) => {
               const hasCosts = projectHasMonetaryCosts(project);
               const isCompleted = project.is_completed || project.status === 'completed';
-              const isCreator = project.creator_id === user?.id;
+              const isCreator =
+                project.creator_id === user?.id ||
+                Boolean(user?.email && project.creator_email && project.creator_email.toLowerCase() === user.email.toLowerCase());
               const isCoLeader = Array.isArray(project.co_leader_emails) && project.co_leader_emails.some((e: string) => e.toLowerCase() === user?.email?.toLowerCase());
               const isProjectLeader = isCreator || isCoLeader;
               const canModify = project.status !== 'approved' && project.status !== 'completed' && isProjectLeader;
@@ -1136,15 +983,14 @@ export const MyProjectsView: React.FC = () => {
               return (
                 <div
                   key={project.id}
-                  className="sharp-card"
+                  className="studio-card studio-card-interactive"
                   style={{
-                    padding: '1.5rem',
+                    padding: '1.35rem',
                     cursor: 'pointer',
-                    position: 'relative',
-                    transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
+                    gap: '0.9rem',
                   }}
                   onClick={() => {
                     setDrawerInitialSection('details');
@@ -1152,205 +998,171 @@ export const MyProjectsView: React.FC = () => {
                   }}
                 >
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-                          <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', color: 'var(--color-navy)', margin: 0 }}>
-                            {project.project_title}
-                          </h3>
-                          {getStatusBadge(project.status)}
-                          {isCoLeader && (
-                            <span
-                              className="status-pill"
-                              style={{
-                                backgroundColor: '#EDE9FE',
-                                color: '#6D28D9',
-                                border: '1px solid #DDD6FE',
-                                fontSize: '0.7rem',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                              }}
-                              title="You are an official co-leader on this project"
-                            >
-                              <Users size={11} /> Co-Led Project
-                            </span>
-                          )}
-                          {project.is_yearly && (
-                            <span
-                              className="status-pill"
-                              style={{
-                                backgroundColor: '#FEF3C7',
-                                color: '#92400E',
-                                border: '1px solid #FDE68A',
-                                fontSize: '0.7rem',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                              }}
-                              title="Assigned Annual Project — Exempt from semester limits"
-                            >
-                              <Star size={11} /> Annual Project
-                            </span>
-                          )}
-                          {commentCount > 0 && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDrawerInitialSection('comments');
-                                setSelectedProject(project);
-                              }}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                fontSize: '0.72rem',
-                                color: 'var(--color-navy)',
-                                backgroundColor: '#EFF6FF',
-                                border: '1px solid #BFDBFE',
-                                padding: '0.15rem 0.5rem',
-                                borderRadius: '2px',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                transition: 'background-color 0.15s ease, border-color 0.15s ease',
-                              }}
-                              title={`View ${commentCount} revision comment${commentCount > 1 ? 's' : ''} (Click to open feedback)`}
-                            >
-                              <MessageSquare size={12} /> {commentCount}
-                            </button>
-                          )}
-                        </div>
-                        {formatted.overview && (
-                          <p style={{ fontSize: '0.84rem', color: 'var(--color-text-secondary)', margin: '0.4rem 0 0.65rem', lineHeight: '1.5', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                            {formatted.overview}
-                          </p>
-                        )}
-                        <div style={{ display: 'flex', gap: '1.25rem', fontSize: '0.8rem', color: 'var(--color-text-muted)', flexWrap: 'wrap' }}>
-                          <span><strong>Leaders:</strong> {project.leaders}</span>
-                          <span><strong>Project Supervisor:</strong> {project.advisor_name || '—'}</span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            <Calendar size={13} /> {project.event_date}
-                          </span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            <MapPin size={13} /> {project.location}
-                          </span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            <Users size={13} /> {project.volunteers_needed} volunteers needed
-                          </span>
-                        </div>
-                      </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.65rem' }}>
+                      {getStatusBadge(project.status)}
+                      {isCoLeader && (
+                        <StatusPill tone="neutral">
+                          <Users size={11} /> Co-Led
+                        </StatusPill>
+                      )}
+                      {project.is_yearly && (
+                        <StatusPill tone="cobalt">
+                          <Star size={11} /> Annual
+                        </StatusPill>
+                      )}
+                      {commentCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDrawerInitialSection('comments');
+                            setSelectedProject(project);
+                          }}
+                          className="studio-pill neutral"
+                          style={{ cursor: 'pointer' }}
+                        >
+                          <MessageSquare size={11} /> {commentCount}
+                        </button>
+                      )}
                     </div>
 
-                    {/* Feedback notes from leadership or supervisor (only shown to staff/leadership or when rejected for revision) */}
+                    <h3 className="font-display" style={{ fontSize: '1.22rem', fontWeight: 700, margin: '0 0 0.45rem', lineHeight: 1.25 }}>
+                      {project.project_title}
+                    </h3>
+
+                    {formatted.overview && (
+                      <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0 0 0.75rem', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {formatted.overview}
+                      </p>
+                    )}
+
+                    <div className="font-mono" style={{ display: 'flex', gap: '0.85rem', fontSize: '0.74rem', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
+                      <span>Lead: {project.leaders}</span>
+                      <span>Supervisor: {project.advisor_name || '—'}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <Calendar size={12} /> {project.event_date}
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <MapPin size={12} /> {project.location}
+                      </span>
+                    </div>
+
                     {(isStaffOrLeadership || project.status.startsWith('rejected_')) && (project.leadership_notes || project.supervisor_notes) && (
-                      <div style={{ marginTop: '1rem', padding: '0.75rem 1rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', fontSize: '0.8rem' }}>
+                      <div className="studio-well" style={{ marginTop: '0.85rem', padding: '0.7rem 0.85rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                         {project.leadership_notes && (
-                          <div style={{ marginBottom: project.supervisor_notes ? '0.35rem' : 0 }}>
-                            <strong>Leadership Review:</strong> {project.leadership_notes}
+                          <div style={{ marginBottom: project.supervisor_notes ? 4 : 0 }}>
+                            <strong style={{ color: 'var(--text-primary)' }}>Leadership Review:</strong> {project.leadership_notes}
                           </div>
                         )}
                         {project.supervisor_notes && (
                           <div>
-                            <strong>Advisor / Supervisor Review:</strong> {project.supervisor_notes}
+                            <strong style={{ color: 'var(--text-primary)' }}>NHS Supervisor Review:</strong> {project.supervisor_notes}
                           </div>
                         )}
                       </div>
                     )}
 
-                    {/* Completion notes */}
                     {isCompleted && project.completed_notes && (
-                      <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.75rem', backgroundColor: '#F3E8FF', border: '1px solid #E9D5FF', fontSize: '0.78rem', color: '#6B21A8' }}>
+                      <div className="studio-well" style={{ marginTop: '0.75rem', padding: '0.65rem 0.85rem', fontSize: '0.78rem', color: 'var(--accent-text)', borderColor: 'var(--accent-border)', backgroundColor: 'var(--accent-soft)' }}>
                         <strong>Execution Notes:</strong> {project.completed_notes}
                       </div>
                     )}
 
-                    {/* PROOF OF PURCHASE (RECEIPT) SECTION FOR COMPLETED PROJECTS WITH MONETARY COSTS */}
                     {isCompleted && hasCosts && (
-                      <div style={{ marginTop: '1rem', padding: '1rem 1.25rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', borderRadius: '8px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
-                          <Receipt size={16} color="var(--color-gold-text)" />
-                          <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-navy)' }}>
-                            Proof of Purchase (Expense Reimbursement Receipt)
-                          </span>
+                      <div className="studio-well" style={{ marginTop: '0.85rem', padding: '0.85rem 0.95rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                          <Receipt size={15} style={{ color: 'var(--accent-text)' }} />
+                          <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>Expense Receipt</span>
                         </div>
-                        <p style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', margin: '0 0 0.75rem' }}>
-                          This project listed financial expenses. Upload an itemized receipt image or PDF for Chapter Leadership reimbursement review.
-                        </p>
-
                         {project.receipt_url ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                            <a
-                              href={project.receipt_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn-secondary"
-                              style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <FileCheck size={14} /> View Uploaded Receipt <ExternalLink size={12} />
-                            </a>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                              <a
+                                href={project.receipt_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="studio-btn-secondary"
+                                style={{ fontSize: '0.75rem', padding: '0.32rem 0.65rem', textDecoration: 'none' }}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <FileCheck size={13} /> View Receipt <ExternalLink size={11} />
+                              </a>
+                              {project.receipt_status === 'approved' ? (
+                                <StatusPill tone="emerald">Verified</StatusPill>
+                              ) : project.receipt_status === 'rejected' ? (
+                                <StatusPill tone="rose">Replacement Needed ({project.receipt_notes || 'See notes'})</StatusPill>
+                              ) : (
+                                <StatusPill tone="amber">Pending Audit</StatusPill>
+                              )}
+                            </div>
 
-                            {project.receipt_status === 'approved' ? (
-                              <span className="status-pill eligible" style={{ fontSize: '0.72rem' }}>
-                                <CheckCircle2 size={12} /> Receipt Verified & Approved
-                              </span>
-                            ) : project.receipt_status === 'rejected' ? (
-                              <span className="status-pill ineligible" style={{ fontSize: '0.72rem' }}>
-                                <XCircle size={12} /> Resubmission Requested ({project.receipt_notes || 'See leadership'})
-                              </span>
-                            ) : (
-                              <span className="status-pill" style={{ backgroundColor: '#EFF6FF', color: '#1E3A8A', fontSize: '0.72rem' }}>
-                                <Clock size={12} /> Pending Leadership Audit
-                              </span>
+                            {project.receipt_status === 'rejected' && (isProjectLeader || isLeadership) && (
+                              <div>
+                                <label
+                                  className="studio-btn-primary"
+                                  style={{ fontSize: '0.75rem', padding: '0.35rem 0.75rem', cursor: 'pointer' }}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <Upload size={13} />
+                                  {uploadingReceiptId === project.id ? 'Uploading Replacement...' : 'Upload Replacement Receipt'}
+                                  <input
+                                    type="file"
+                                    accept="image/*,application/pdf"
+                                    disabled={uploadingReceiptId === project.id}
+                                    style={{ display: 'none' }}
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (file) handleUploadReceipt(project, file);
+                                    }}
+                                  />
+                                </label>
+                              </div>
                             )}
                           </div>
                         ) : (
-                          <div>
-                            <label
-                              className="btn-primary"
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', padding: '0.4rem 0.85rem', cursor: 'pointer' }}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <Upload size={14} />
-                              {uploadingReceiptId === project.id ? 'Uploading Receipt...' : 'Upload Receipt (Proof of Purchase)'}
-                              <input
-                                type="file"
-                                accept="image/*,application/pdf"
-                                disabled={uploadingReceiptId === project.id}
-                                style={{ display: 'none' }}
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  if (file) handleUploadReceipt(project, file);
-                                }}
-                              />
-                            </label>
-                          </div>
+                          <label
+                            className="studio-btn-primary"
+                            style={{ fontSize: '0.76rem', padding: '0.38rem 0.8rem', cursor: 'pointer', marginTop: 4 }}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Upload size={13} />
+                            {uploadingReceiptId === project.id ? 'Uploading Receipt...' : 'Upload Receipt (Proof of Purchase)'}
+                            <input
+                              type="file"
+                              accept="image/*,application/pdf"
+                              disabled={uploadingReceiptId === project.id}
+                              style={{ display: 'none' }}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handleUploadReceipt(project, file);
+                              }}
+                            />
+                          </label>
                         )}
                       </div>
                     )}
                   </div>
 
-                  {/* Interactive Card Action Bar */}
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '1.25rem', paddingTop: '0.85rem', borderTop: '1px solid var(--color-border)' }}>
+                  {/* Card Action Bar */}
+                  <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap', paddingTop: '0.75rem', borderTop: '1px solid var(--border-subtle)' }}>
                     <button
                       type="button"
-                      className="btn-secondary"
-                      style={{ fontSize: '0.76rem', padding: '0.3rem 0.65rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      className="studio-btn-secondary"
+                      style={{ fontSize: '0.76rem', padding: '0.34rem 0.7rem' }}
                       onClick={(e) => {
                         e.stopPropagation();
                         setDrawerInitialSection('details');
                         setSelectedProject(project);
                       }}
                     >
-                      <Eye size={13} /> View Details
+                      <Eye size={13} /> Inspect
                     </button>
 
                     {canModify && (
                       <button
                         type="button"
-                        className="btn-primary"
-                        style={{ fontSize: '0.76rem', padding: '0.3rem 0.65rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                        className="studio-btn-primary"
+                        style={{ fontSize: '0.76rem', padding: '0.34rem 0.7rem' }}
                         onClick={(e) => {
                           e.stopPropagation();
                           setEditingProject(project);
@@ -1364,36 +1176,23 @@ export const MyProjectsView: React.FC = () => {
                     {canDelete ? (
                       <button
                         type="button"
-                        className="btn-inspect"
-                        style={{ fontSize: '0.76rem', padding: '0.3rem 0.65rem', color: 'var(--color-terracotta)', borderColor: 'var(--color-terracotta)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                        className="studio-btn-danger"
+                        style={{ fontSize: '0.76rem', padding: '0.34rem 0.65rem' }}
                         onClick={(e) => handleDeleteProposal(project, e)}
                       >
                         <Trash2 size={13} /> Delete
                       </button>
                     ) : project.is_yearly ? (
-                      <span
-                        style={{
-                          fontSize: '0.72rem',
-                          color: 'var(--color-text-muted)',
-                          fontStyle: 'italic',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          padding: '0.3rem 0.5rem',
-                          backgroundColor: '#F8FAFC',
-                          border: '1px solid var(--color-border)',
-                        }}
-                        title="Yearly projects are mandatory and cannot be deleted"
-                      >
-                        <Lock size={12} /> Mandatory
-                      </span>
+                      <StatusPill tone="neutral" title="Mandatory Annual Project">
+                        <Lock size={11} /> Mandatory
+                      </StatusPill>
                     ) : null}
 
-                    {isLeadership && project.status === 'approved' && !isCompleted && (
+                    {(isProjectLeader || isLeadership) && project.status === 'approved' && !isCompleted && (
                       <button
                         type="button"
-                        className="btn-gold"
-                        style={{ fontSize: '0.76rem', padding: '0.3rem 0.65rem', marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                        className="studio-btn-primary"
+                        style={{ fontSize: '0.76rem', padding: '0.34rem 0.72rem', marginLeft: 'auto', backgroundColor: 'var(--sig-emerald)', borderColor: 'transparent' }}
                         onClick={(e) => {
                           e.stopPropagation();
                           setCompletingProject(project);
@@ -1403,50 +1202,56 @@ export const MyProjectsView: React.FC = () => {
                       </button>
                     )}
                   </div>
-
                 </div>
               );
             })}
           </div>
         )
       ) : selectedTab === 'active_projects' ? (
-        /* Active Projects (Stage 3 Approved & Ongoing) */
         filteredActiveProjects.length === 0 ? (
           activeProjects.length === 0 ? (
-            <div className="sharp-card" style={{ padding: '3rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              <Calendar size={36} color="var(--color-text-muted)" style={{ margin: '0 auto 1rem' }} />
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem', color: 'var(--color-navy)', margin: '0 0 0.5rem' }}>
-                No Active Projects Currently Ongoing
-              </h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', margin: 0 }}>
-                {isStaffOrLeadership
-                  ? 'Active projects appear here after receiving final Stage 3 confirmation by the NHS Chapter Administrator.'
-                  : 'Active chapter service projects currently underway will appear here.'}
-              </p>
-            </div>
+            <EmptyCanvas
+              icon={<Calendar size={22} />}
+              title="No Active Projects Currently Ongoing"
+              description={
+                isStaffOrLeadership
+                  ? 'Active projects appear here after Stage 3 confirmation by the Chapter Administrator.'
+                  : 'Active chapter service projects open for service will appear here.'
+              }
+            />
           ) : (
-            <div className="sharp-card" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              <Filter size={32} color="#94A3B8" style={{ margin: '0 auto 0.75rem' }} />
-              <h4 style={{ color: 'var(--color-navy)', margin: '0 0 0.35rem' }}>No Active Projects Match Your Search or Filter</h4>
-              <p style={{ fontSize: '0.82rem', margin: '0 0 1rem' }}>Try changing your filter or clearing the search query.</p>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem' }}
-                onClick={() => {
-                  setSearchQuery('');
-                  setFilterSubTab('all');
-                }}
-              >
-                Reset Filters
-              </button>
-            </div>
+            <EmptyCanvas
+              icon={<Filter size={22} />}
+              title="No Active Projects Match Filters"
+              description="Try clearing your search or switching sub-filters."
+              action={
+                <button
+                  type="button"
+                  className="studio-btn-secondary"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setFilterSubTab('all');
+                  }}
+                >
+                  Reset Filters
+                </button>
+              }
+            />
           )
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.15rem', alignItems: 'stretch' }}>
             {filteredActiveProjects.map((project) => {
-              const isLeading = project.creator_id === user?.id || (user?.email && (project.creator_email?.toLowerCase() === user.email.toLowerCase() || (Array.isArray(project.co_leader_emails) && project.co_leader_emails.some((e: string) => e.toLowerCase() === user.email?.toLowerCase()))));
-              const acceptedCount = allVolunteers.filter((v) => v.project_id === project.id && (v.status === 'accepted' || v.status === 'confirmed')).length;
+              const isLeading =
+                project.creator_id === user?.id ||
+                Boolean(
+                  user?.email &&
+                    (project.creator_email?.toLowerCase() === user.email.toLowerCase() ||
+                      (Array.isArray(project.co_leader_emails) &&
+                        project.co_leader_emails.some((e: string) => e.toLowerCase() === user.email?.toLowerCase())))
+                );
+              const acceptedCount = allVolunteers.filter(
+                (v) => v.project_id === project.id && (v.status === 'accepted' || v.status === 'confirmed')
+              ).length;
               const myVolRecord = myVolunteers.find((v) => v.project_id === project.id);
               const volConfig = parseVolunteeringConfig(project.comments);
               const isRecruiting = Boolean(volConfig.is_open ?? volConfig.recruitment_open);
@@ -1459,149 +1264,138 @@ export const MyProjectsView: React.FC = () => {
               return (
                 <div
                   key={project.id}
-                  className="sharp-card"
-                  style={{ padding: '1.5rem', cursor: 'pointer', transition: 'border-color 0.15s ease, box-shadow 0.15s ease' }}
+                  className="studio-card studio-card-interactive"
+                  style={{
+                    padding: '1.35rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '0.9rem',
+                  }}
                   onClick={() => {
                     setDrawerInitialSection('details');
                     setSelectedProject(project);
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-                    <div style={{ flex: 1, minWidth: '280px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-                        <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.35rem', color: 'var(--color-navy)', margin: 0 }}>
-                          {project.project_title}
-                        </h3>
-
-                        <span className="status-pill eligible" style={{ fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <CheckCircle2 size={11} /> {isStaffOrLeadership ? 'Stage 3 Confirmed / Active' : 'Active Project'}
-                        </span>
-
-                        {/* Recruitment Status Pill */}
-                        {isRecruiting ? (
-                          <span className="status-pill eligible" style={{ fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#F0FDF4', color: '#166534', border: '1px solid #BBF7D0' }}>
-                            <UserPlus size={11} /> Requests Open
-                          </span>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.65rem' }}>
+                      <StatusPill tone="emerald" dot>
+                        {isStaffOrLeadership ? 'Stage 3 Confirmed' : 'Active'}
+                      </StatusPill>
+                      {isRecruiting ? (
+                        <StatusPill tone="cobalt">
+                          <UserPlus size={11} /> Recruiting
+                        </StatusPill>
+                      ) : (
+                        <StatusPill tone="neutral">
+                          <Lock size={11} /> Roster Closed
+                        </StatusPill>
+                      )}
+                      {isLeading && <StatusPill tone="amber">Leading</StatusPill>}
+                      {myVolRecord &&
+                        (myVolRecord.attended || myVolRecord.status === 'confirmed' ? (
+                          <StatusPill tone="emerald">
+                            <CheckCircle2 size={11} /> Volunteered (+1)
+                          </StatusPill>
+                        ) : myVolRecord.status === 'accepted' ? (
+                          <StatusPill tone="cobalt">
+                            <UserCheck size={11} /> Accepted Volunteer
+                          </StatusPill>
+                        ) : myVolRecord.status === 'declined' ? (
+                          <StatusPill tone="rose">Declined</StatusPill>
                         ) : (
-                          <span className="status-pill" style={{ backgroundColor: '#F1F5F9', color: '#64748B', fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: '4px', border: '1px solid #CBD5E1' }}>
-                            <Lock size={11} /> Requests Closed
-                          </span>
-                        )}
+                          <StatusPill tone="amber">
+                            <Clock size={11} /> Pending
+                          </StatusPill>
+                        ))}
+                    </div>
 
-                        {isLeading && (
-                          <span className="status-pill" style={{ backgroundColor: '#EFF6FF', color: 'var(--color-navy)', border: '1px solid #BFDBFE', fontSize: '0.72rem' }}>
-                            Leading Project
-                          </span>
-                        )}
+                    <h3 className="font-display" style={{ fontSize: '1.22rem', fontWeight: 700, margin: '0 0 0.45rem' }}>
+                      {project.project_title}
+                    </h3>
 
-                        {myVolRecord && (
-                          myVolRecord.attended || myVolRecord.status === 'confirmed' ? (
-                            <span className="status-pill eligible" style={{ fontSize: '0.72rem' }}>
-                              <CheckCircle2 size={11} /> Volunteered (+1 Quota)
-                            </span>
-                          ) : myVolRecord.status === 'accepted' ? (
-                            <span className="status-pill" style={{ backgroundColor: '#DBEAFE', color: '#1E40AF', fontSize: '0.72rem' }}>
-                              <UserCheck size={11} /> Accepted Volunteer
-                            </span>
-                          ) : myVolRecord.status === 'declined' ? (
-                            <span className="status-pill" style={{ backgroundColor: '#F1F5F9', color: '#64748B', fontSize: '0.72rem' }}>
-                              Declined
-                            </span>
-                          ) : (
-                            <span className="status-pill" style={{ backgroundColor: '#FEF3C7', color: '#92400E', fontSize: '0.72rem' }}>
-                              <Clock size={11} /> Request Pending
-                            </span>
-                          )
-                        )}
-                      </div>
+                    <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0 0 0.8rem', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                      {formatted.overview}
+                    </p>
 
-                      <div style={{ fontSize: '0.86rem', color: 'var(--color-text-secondary)', marginBottom: '0.65rem', lineHeight: '1.55', whiteSpace: 'pre-wrap' }}>
-                        {formatted.overview}
-                      </div>
-
-                      {/* Visual Volunteer Capacity Bar */}
-                      <div style={{ margin: '0.6rem 0 0.85rem', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', padding: '0.55rem 0.8rem', borderRadius: '4px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', marginBottom: '0.35rem' }}>
-                          <span style={{ fontWeight: 600, color: 'var(--color-navy)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                            <Users size={13} color="var(--color-oxford)" /> Volunteer Roster: {acceptedCount} of {targetNeeded} spots filled
-                          </span>
-                          <span style={{ color: isFull ? '#B45309' : '#166534', fontWeight: 600 }}>
-                            {isFull ? '● Capacity Reached' : `${spotsRemaining} spot${spotsRemaining === 1 ? '' : 's'} available`}
-                          </span>
-                        </div>
-                        <div style={{ width: '100%', height: '6px', backgroundColor: '#E2E8F0', borderRadius: '3px', overflow: 'hidden' }}>
-                          <div
-                            style={{
-                              width: `${fillPct}%`,
-                              height: '100%',
-                              backgroundColor: isFull ? '#F59E0B' : '#10B981',
-                              transition: 'width 0.3s ease',
-                            }}
-                          />
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', gap: '1.25rem', fontSize: '0.8rem', color: 'var(--color-text-muted)', flexWrap: 'wrap', alignItems: 'center' }}>
-                        <span><strong>Leaders:</strong> {project.leaders}</span>
-                        <span><strong>Project Supervisor:</strong> {project.advisor_name || '—'}</span>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                          <Calendar size={13} /> {project.event_date}
+                    <div className="studio-well" style={{ padding: '0.7rem 0.85rem', marginBottom: '0.8rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', marginBottom: 6 }}>
+                        <span style={{ fontWeight: 600 }}>
+                          Volunteer Capacity: <span className="font-mono tabular-nums">{acceptedCount}/{targetNeeded}</span>
                         </span>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                          <MapPin size={13} /> {project.location}
+                        <span className="font-mono tabular-nums" style={{ color: isFull ? 'var(--sig-amber-text)' : 'var(--sig-emerald-text)', fontWeight: 600 }}>
+                          {isFull ? 'Full' : `${spotsRemaining} open`}
                         </span>
-                        {volConfig.questionnaire_url && (
-                          <a
-                            href={volConfig.questionnaire_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="btn-secondary"
-                            style={{
-                              fontSize: '0.74rem',
-                              padding: '0.2rem 0.6rem',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              color: '#1E40AF',
-                              backgroundColor: '#EFF6FF',
-                              borderColor: '#BFDBFE',
-                              textDecoration: 'none'
-                            }}
-                          >
-                            <FileSpreadsheet size={12} color="#2563EB" /> Google Form Questionnaire <ExternalLink size={11} />
-                          </a>
-                        )}
+                      </div>
+                      <div style={{ height: 5, borderRadius: '9999px', backgroundColor: 'var(--border-subtle)', overflow: 'hidden' }}>
+                        <div style={{ width: `${fillPct}%`, height: '100%', backgroundColor: isFull ? 'var(--sig-amber)' : 'var(--sig-emerald)', transition: 'width 0.3s ease' }} />
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                      {!isLeading && !myVolRecord && isRecruiting && (
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedProject(project);
-                          }}
+                    <div className="font-mono" style={{ display: 'flex', gap: '0.85rem', fontSize: '0.73rem', color: 'var(--text-muted)', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span>Lead: {project.leaders}</span>
+                      <span>Supervisor: {project.advisor_name || '—'}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <Calendar size={12} /> {project.event_date}
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <MapPin size={12} /> {project.location}
+                      </span>
+                      {volConfig.questionnaire_url && (
+                        <a
+                          href={volConfig.questionnaire_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ color: 'var(--accent-text)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, fontWeight: 600 }}
                         >
-                          <UserPlus size={13} /> Request to Volunteer
-                        </button>
+                          <FileSpreadsheet size={12} /> Form <ExternalLink size={10} />
+                        </a>
                       )}
+                    </div>
+                  </div>
 
+                  <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap', paddingTop: '0.75rem', borderTop: '1px solid var(--border-subtle)' }}>
+                    {!isLeading && !myVolRecord && isRecruiting && (
                       <button
                         type="button"
-                        className="btn-secondary"
-                        style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                        className="studio-btn-primary"
+                        style={{ fontSize: '0.76rem', padding: '0.38rem 0.78rem' }}
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedProject(project);
                         }}
                       >
-                        <Eye size={13} /> View Details
+                        <UserPlus size={13} /> Volunteer
                       </button>
-                    </div>
+                    )}
+
+                    {(isLeading || isLeadership) && project.status === 'approved' && !project.is_completed && (
+                      <button
+                        type="button"
+                        className="studio-btn-primary"
+                        style={{ fontSize: '0.76rem', padding: '0.38rem 0.78rem', backgroundColor: 'var(--sig-emerald)', borderColor: 'transparent' }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCompletingProject(project);
+                        }}
+                      >
+                        <Check size={13} /> Mark Complete
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="studio-btn-secondary"
+                      style={{ fontSize: '0.76rem', padding: '0.38rem 0.78rem', marginLeft: 'auto' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedProject(project);
+                      }}
+                    >
+                      <Eye size={13} /> Details
+                    </button>
                   </div>
                 </div>
               );
@@ -1609,40 +1403,43 @@ export const MyProjectsView: React.FC = () => {
           </div>
         )
       ) : selectedTab === 'past_projects' ? (
-        /* Past Projects (Concluded & Archived) */
         filteredPastProjects.length === 0 ? (
           pastProjects.length === 0 ? (
-            <div className="sharp-card" style={{ padding: '3rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              <Archive size={36} color="var(--color-text-muted)" style={{ margin: '0 auto 1rem' }} />
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem', color: 'var(--color-navy)', margin: '0 0 0.5rem' }}>
-                No Concluded Projects in Chapter Archives
-              </h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', margin: 0 }}>
-                When active projects finish and chapter leaders mark them as concluded, their complete historical records, dates, and volunteer quotas will be archived here.
-              </p>
-            </div>
+            <EmptyCanvas
+              icon={<Archive size={22} />}
+              title="No Concluded Projects Yet"
+              description="Completed chapter projects and confirmed volunteer participation logs will appear here."
+            />
           ) : (
-            <div className="sharp-card" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              <Filter size={32} color="#94A3B8" style={{ margin: '0 auto 0.75rem' }} />
-              <h4 style={{ color: 'var(--color-navy)', margin: '0 0 0.35rem' }}>No Archived Projects Match Your Search or Filter</h4>
-              <p style={{ fontSize: '0.82rem', margin: '0 0 1rem' }}>Try clearing your search query or switching filters.</p>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem' }}
-                onClick={() => {
-                  setSearchQuery('');
-                  setFilterSubTab('all');
-                }}
-              >
-                Reset Filters
-              </button>
-            </div>
+            <EmptyCanvas
+              icon={<Filter size={22} />}
+              title="No Archive Entries Match Filters"
+              description="Try resetting your search query or filter pills."
+              action={
+                <button
+                  type="button"
+                  className="studio-btn-secondary"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setFilterSubTab('all');
+                  }}
+                >
+                  Reset Filters
+                </button>
+              }
+            />
           )
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
             {filteredPastProjects.map((project) => {
-              const isLeading = project.creator_id === user?.id || (user?.email && (project.creator_email?.toLowerCase() === user.email.toLowerCase() || (Array.isArray(project.co_leader_emails) && project.co_leader_emails.some((e: string) => e.toLowerCase() === user.email?.toLowerCase()))));
+              const isLeading =
+                project.creator_id === user?.id ||
+                Boolean(
+                  user?.email &&
+                    (project.creator_email?.toLowerCase() === user.email.toLowerCase() ||
+                      (Array.isArray(project.co_leader_emails) &&
+                        project.co_leader_emails.some((e: string) => e.toLowerCase() === user.email?.toLowerCase())))
+                );
               const confirmedCount = allVolunteers.filter((v) => v.project_id === project.id && (v.attended === true || v.status === 'confirmed')).length;
               const myVolRecord = myVolunteers.find((v) => v.project_id === project.id);
               const proposalDate = project.created_at ? new Date(project.created_at).toLocaleDateString() : '—';
@@ -1653,373 +1450,245 @@ export const MyProjectsView: React.FC = () => {
               return (
                 <div
                   key={project.id}
-                  className="sharp-card"
-                  style={{
-                    padding: '1.5rem',
-                    cursor: 'pointer',
-                    backgroundColor: '#FAFAFA',
-                    borderColor: '#E2E8F0',
-                  }}
+                  className="studio-card studio-card-interactive"
+                  style={{ padding: '1.35rem', cursor: 'pointer' }}
                   onClick={() => {
                     setDrawerInitialSection('details');
                     setSelectedProject(project);
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-                    <div style={{ flex: 1, minWidth: '280px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-                        <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.35rem', color: '#1E293B', margin: 0 }}>
-                          {project.project_title}
-                        </h3>
-
-                        <span className="status-pill" style={{ backgroundColor: '#EDE9FE', color: '#5B21B6', border: '1px solid #DDD6FE', fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Archive size={11} /> Concluded & Archived
-                        </span>
-
-                        {isLeading && (
-                          <span className="status-pill" style={{ backgroundColor: '#F1F5F9', color: '#475569', border: '1px solid #CBD5E1', fontSize: '0.72rem' }}>
-                            Led Project
-                          </span>
-                        )}
-
-                        {myVolRecord && (
-                          myVolRecord.attended || myVolRecord.status === 'confirmed' ? (
-                            <span className="status-pill eligible" style={{ fontSize: '0.72rem' }}>
-                              <CheckCircle2 size={11} /> Volunteered & Credited (+1 Quota)
-                            </span>
+                    <div style={{ flex: 1, minWidth: 260 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+                        <StatusPill tone="cobalt">
+                          <Archive size={11} /> Archived
+                        </StatusPill>
+                        {isLeading && <StatusPill tone="amber">Led Project</StatusPill>}
+                        {myVolRecord &&
+                          (myVolRecord.attended || myVolRecord.status === 'confirmed' ? (
+                            <StatusPill tone="emerald">
+                              <CheckCircle2 size={11} /> Volunteered (+1)
+                            </StatusPill>
                           ) : (
-                            <span className="status-pill" style={{ backgroundColor: '#F1F5F9', color: '#64748B', fontSize: '0.72rem' }}>
-                              Participated
-                            </span>
-                          )
-                        )}
+                            <StatusPill tone="neutral">Participated</StatusPill>
+                          ))}
                       </div>
 
-                      <div style={{ fontSize: '0.86rem', color: '#475569', marginBottom: '0.65rem', lineHeight: '1.55', whiteSpace: 'pre-wrap' }}>
+                      <h3 className="font-display" style={{ fontSize: '1.22rem', fontWeight: 700, margin: '0 0 0.4rem' }}>
+                        {project.project_title}
+                      </h3>
+
+                      <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0 0 0.75rem', lineHeight: 1.55 }}>
                         {formatted.overview}
-                      </div>
+                      </p>
 
                       {project.completed_notes && (
-                        <div style={{ fontSize: '0.78rem', color: '#5B21B6', backgroundColor: '#F5F3FF', border: '1px dashed #DDD6FE', padding: '0.45rem 0.75rem', borderRadius: '4px', marginBottom: '0.65rem', fontStyle: 'italic' }}>
-                          <strong>Execution Summary:</strong> "{project.completed_notes}"
+                        <div className="studio-well" style={{ padding: '0.6rem 0.85rem', fontSize: '0.78rem', color: 'var(--accent-text)', marginBottom: '0.75rem' }}>
+                          <strong>Execution Summary:</strong> &ldquo;{project.completed_notes}&rdquo;
                         </div>
                       )}
 
-                      {/* Preserved Milestone Dates */}
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.65rem', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', padding: '0.65rem 0.85rem', marginBottom: '0.65rem', borderRadius: '4px' }}>
+                      <div className="studio-well" style={{ padding: '0.7rem 0.9rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.65rem', marginBottom: '0.65rem' }}>
                         <div>
-                          <span style={{ display: 'block', fontSize: '0.68rem', color: '#64748B', textTransform: 'uppercase', fontWeight: 600 }}>Proposed On</span>
-                          <strong style={{ fontSize: '0.82rem', color: 'var(--color-navy)' }}>{proposalDate}</strong>
+                          <div className="studio-label" style={{ fontSize: '0.63rem' }}>Proposed</div>
+                          <div className="font-mono tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 600 }}>{proposalDate}</div>
                         </div>
                         <div>
-                          <span style={{ display: 'block', fontSize: '0.68rem', color: '#64748B', textTransform: 'uppercase', fontWeight: 600 }}>Event Date</span>
-                          <strong style={{ fontSize: '0.82rem', color: 'var(--color-navy)' }}>{eventDate}</strong>
+                          <div className="studio-label" style={{ fontSize: '0.63rem' }}>Event Date</div>
+                          <div className="font-mono tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 600 }}>{eventDate}</div>
                         </div>
                         <div>
-                          <span style={{ display: 'block', fontSize: '0.68rem', color: '#64748B', textTransform: 'uppercase', fontWeight: 600 }}>Concluded On</span>
-                          <strong style={{ fontSize: '0.82rem', color: '#5B21B6' }}>{concludedDate}</strong>
+                          <div className="studio-label" style={{ fontSize: '0.63rem' }}>Concluded</div>
+                          <div className="font-mono tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-text)' }}>{concludedDate}</div>
                         </div>
                         <div>
-                          <span style={{ display: 'block', fontSize: '0.68rem', color: '#64748B', textTransform: 'uppercase', fontWeight: 600 }}>Credited Volunteers</span>
-                          <strong style={{ fontSize: '0.82rem', color: '#166534' }}>{confirmedCount} students (+1 quota)</strong>
+                          <div className="studio-label" style={{ fontSize: '0.63rem' }}>Volunteers</div>
+                          <div className="font-mono tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--sig-emerald-text)' }}>{confirmedCount} credited</div>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '1.25rem', fontSize: '0.78rem', color: 'var(--color-text-muted)', flexWrap: 'wrap' }}>
-                        <span><strong>Leaders:</strong> {project.leaders}</span>
-                        <span><strong>Project Supervisor:</strong> {project.advisor_name || '—'}</span>
-                        <span><strong>Location:</strong> {project.location}</span>
+                      <div className="font-mono" style={{ display: 'flex', gap: '1rem', fontSize: '0.74rem', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
+                        <span>Lead: {project.leaders}</span>
+                        <span>Supervisor: {project.advisor_name || '—'}</span>
+                        <span>Location: {project.location}</span>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedProject(project);
-                        }}
-                      >
-                        <Eye size={13} /> View Details
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="studio-btn-secondary"
+                      style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedProject(project);
+                      }}
+                    >
+                      <Eye size={13} /> Inspect
+                    </button>
                   </div>
                 </div>
               );
             })}
           </div>
         )
-      ) : (showAnnualTab && selectedTab === 'annual_projects') ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-            {/* Annual Projects Header Banner */}
-            <div
-              style={{
-                backgroundColor: '#F8FAFC',
-                border: '1px solid #CBD5E1',
-                borderRadius: '10px',
-                padding: '1.5rem 1.75rem',
-                boxShadow: '0 2px 8px rgba(100, 116, 139, 0.06)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.4rem' }}>
-                <Star size={20} color="#64748B" />
-                <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.35rem', color: '#0F172A', margin: 0 }}>
-                  Annual Projects {targetAnnualYear}
-                </h2>
-              </div>
-              <p style={{ fontSize: '0.88rem', color: '#475569', margin: 0, lineHeight: '1.6', maxWidth: '820px' }}>
-                Fill out your top 3 preferences for the upcoming academic year ({targetAnnualYear}). Leadership will review your participation throughout the year and confirm project assignments. Annual projects are assigned for Semester 1 ({targetAnnualYear}), do not count toward your semester quota, and cannot be deleted once assigned.
-              </p>
+      ) : showAnnualTab && selectedTab === 'annual_projects' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+          <div className="studio-card" style={{ padding: '1.35rem', borderColor: 'var(--accent-border)', backgroundColor: 'var(--accent-soft)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <Star size={17} style={{ color: 'var(--accent-text)' }} />
+              <h2 className="font-display" style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700 }}>
+                Annual Projects {targetAnnualYear}
+              </h2>
             </div>
+            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+              Rank your top 3 preferences for {targetAnnualYear}. Annual projects are exempt from your semester project cap and assigned for Semester 1 ({targetAnnualYear}).
+            </p>
+          </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr', gap: '1.75rem', alignItems: 'start' }}>
-              {/* Left Column: Annual Projects Proposed by Leadership */}
-              <div>
-                <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.15rem', color: 'var(--color-navy)', margin: '0 0 0.85rem' }}>
-                  Leadership Project Selections ({annualProjects.length})
-                </h3>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  {annualProjects.map((p) => {
-                    const isAssigned = myAnnualApp?.status === 'assigned' && myAnnualApp?.assigned_project_id === p.id;
-                    return (
-                      <div
-                        key={p.id}
-                        className="sharp-card"
-                        style={{
-                          padding: '1rem 1.25rem',
-                          backgroundColor: isAssigned ? '#F0FDF4' : '#FFFFFF',
-                          border: isAssigned ? '2px solid #86EFAC' : '1px solid #CBD5E1',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.35rem' }}>
-                          <span style={{ fontWeight: 700, color: 'var(--color-navy)', fontSize: '0.95rem' }}>
-                            {p.title}
-                          </span>
-                          {isAssigned && (
-                            <span className="status-pill eligible" style={{ fontSize: '0.7rem' }}>
-                              <CheckCircle2 size={11} /> You Are Leading
-                            </span>
-                          )}
-                        </div>
-                        <p style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', margin: 0, lineHeight: '1.5' }}>
-                          {p.description || 'Official annual project initiative proposed by CAS NHS leadership.'}
-                        </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1.25rem', alignItems: 'start' }}>
+            <div>
+              <h3 className="font-display" style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.75rem' }}>
+                Offerings ({annualProjects.length})
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                {annualProjects.map((p) => {
+                  const isAssigned = myAnnualApp?.status === 'assigned' && myAnnualApp?.assigned_project_id === p.id;
+                  return (
+                    <div
+                      key={p.id}
+                      className="studio-card"
+                      style={{
+                        padding: '1rem 1.15rem',
+                        backgroundColor: isAssigned ? 'var(--sig-emerald-bg)' : undefined,
+                        borderColor: isAssigned ? 'var(--sig-emerald-border)' : undefined,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: 4 }}>
+                        <span style={{ fontWeight: 700, fontSize: '0.94rem' }}>{p.title}</span>
+                        {isAssigned && <StatusPill tone="emerald">You Lead This</StatusPill>}
                       </div>
-                    );
-                  })}
-                  {annualProjects.length === 0 && (
-                    <div className="sharp-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>
-                      No active annual projects currently proposed by leadership.
+                      <p style={{ margin: 0, fontSize: '0.81rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                        {p.description || 'Official annual project initiative proposed by CAS NHS leadership.'}
+                      </p>
                     </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Right Column: Member Application Form or Submitted Status */}
-              <div>
-                <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.15rem', color: 'var(--color-navy)', margin: '0 0 0.85rem' }}>
-                  {myAnnualApp && !isEditingAnnualApp ? 'Your Submitted Application' : 'Submit Application & Preferences'}
-                </h3>
-
-                {myAnnualApp && !isEditingAnnualApp ? (
-                  <div className="sharp-card" style={{ padding: '1.5rem', backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1' }}>
-                    {/* Status notification */}
-                    <div style={{ marginBottom: '1.25rem' }}>
-                      {myAnnualApp.status === 'assigned' ? (
-                        <div style={{ backgroundColor: '#F0FDF4', border: '1px solid #BBF7D0', padding: '1rem 1.25rem', borderRadius: '2px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#166534', fontWeight: 700, fontSize: '0.95rem' }}>
-                            <CheckCircle2 size={18} />
-                            Selected to Lead: {annualProjects.find((p) => p.id === myAnnualApp.assigned_project_id)?.title || 'Annual Project'}
-                          </div>
-                          <p style={{ margin: '0.4rem 0 0', fontSize: '0.82rem', color: '#15803D', lineHeight: '1.5' }}>
-                            Leadership has assigned you to lead this annual project for Semester 1 ({targetAnnualYear})! It will automatically appear in your Project Hub once Semester 1 begins.
-                          </p>
-                          {myAnnualApp.leadership_notes && (
-                            <div style={{ marginTop: '0.5rem', fontSize: '0.78rem', color: '#166534', fontStyle: 'italic' }}>
-                              Leadership Notes: "{myAnnualApp.leadership_notes}"
-                            </div>
-                          )}
-                        </div>
-                      ) : myAnnualApp.status === 'declined' ? (
-                        <div style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA', padding: '1rem 1.25rem', borderRadius: '2px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#991B1B', fontWeight: 700, fontSize: '0.95rem' }}>
-                            <XCircle size={18} /> Not Selected This Cycle
-                          </div>
-                          {myAnnualApp.leadership_notes && (
-                            <p style={{ margin: '0.4rem 0 0', fontSize: '0.82rem', color: '#B91C1C' }}>
-                              Notes: {myAnnualApp.leadership_notes}
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <div style={{ backgroundColor: '#F1F5F9', border: '1px solid #CBD5E1', padding: '1rem 1.25rem', borderRadius: '2px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#1E293B', fontWeight: 700, fontSize: '0.95rem' }}>
-                            <Clock size={18} color="#64748B" /> Application Under Leadership Review
-                          </div>
-                          <p style={{ margin: '0.4rem 0 0', fontSize: '0.82rem', color: '#475569', lineHeight: '1.5' }}>
-                            Your choices (#1, #2, #3) have been submitted. Leadership is currently reviewing full-year participation to allocate leadership assignments.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Choices summary */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                      <div style={{ padding: '0.75rem 1rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1' }}>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>1st Choice Option</div>
-                        <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--color-navy)', marginTop: '0.2rem' }}>
-                          {annualProjects.find((p) => p.id === myAnnualApp.pick_1)?.title || myAnnualApp.pick_1 || '—'}
-                        </div>
-                      </div>
-
-                      <div style={{ padding: '0.75rem 1rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1' }}>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>2nd Choice Option</div>
-                        <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--color-navy)', marginTop: '0.2rem' }}>
-                          {annualProjects.find((p) => p.id === myAnnualApp.pick_2)?.title || myAnnualApp.pick_2 || '—'}
-                        </div>
-                      </div>
-
-                      <div style={{ padding: '0.75rem 1rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1' }}>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>3rd Choice Option</div>
-                        <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--color-navy)', marginTop: '0.2rem' }}>
-                          {annualProjects.find((p) => p.id === myAnnualApp.pick_3)?.title || myAnnualApp.pick_3 || '—'}
-                        </div>
-                      </div>
-
-                      <div style={{ padding: '1rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1' }}>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontWeight: 700, textTransform: 'uppercase', marginBottom: '0.4rem' }}>
-                          Why do you deserve to get chosen to lead the projects you picked (#1, #2, #3)?
-                        </div>
-                        <p style={{ fontSize: '0.86rem', color: 'var(--color-text-primary)', margin: 0, whiteSpace: 'pre-wrap', lineHeight: '1.5' }}>
-                          {myAnnualApp.essay}
-                        </p>
-                      </div>
-                    </div>
-
-                    {myAnnualApp.status === 'pending' && (
-                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          style={{ fontSize: '0.8rem', padding: '0.45rem 1rem' }}
-                          onClick={() => setIsEditingAnnualApp(true)}
-                        >
-                          Edit My Application
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="sharp-card" style={{ padding: '1.5rem', backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1' }}>
-                    <form onSubmit={handleSubmitAnnualApp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
-                          1st Choice Annual Project *
-                        </label>
-                        <select
-                          required
-                          value={pick1}
-                          onChange={(e) => setPick1(e.target.value)}
-                          style={{ width: '100%', padding: '0.6rem', border: '1px solid var(--color-border)', fontSize: '0.88rem', backgroundColor: '#FFFFFF' }}
-                        >
-                          <option value="">Select your first choice...</option>
-                          {annualProjects.map((p) => (
-                            <option key={p.id} value={p.id} disabled={p.id === pick2 || p.id === pick3}>
-                              {p.title}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
-                          2nd Choice Annual Project (Optional)
-                        </label>
-                        <select
-                          value={pick2}
-                          onChange={(e) => setPick2(e.target.value)}
-                          style={{ width: '100%', padding: '0.6rem', border: '1px solid var(--color-border)', fontSize: '0.88rem', backgroundColor: '#FFFFFF' }}
-                        >
-                          <option value="">Select your second choice...</option>
-                          {annualProjects.map((p) => (
-                            <option key={p.id} value={p.id} disabled={p.id === pick1 || p.id === pick3}>
-                              {p.title}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
-                          3rd Choice Annual Project (Optional)
-                        </label>
-                        <select
-                          value={pick3}
-                          onChange={(e) => setPick3(e.target.value)}
-                          style={{ width: '100%', padding: '0.6rem', border: '1px solid var(--color-border)', fontSize: '0.88rem', backgroundColor: '#FFFFFF' }}
-                        >
-                          <option value="">Select your third choice...</option>
-                          {annualProjects.map((p) => (
-                            <option key={p.id} value={p.id} disabled={p.id === pick1 || p.id === pick2}>
-                              {p.title}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
-                          Why do you deserve to get chosen to lead the projects you picked (#1, #2, #3)? *
-                        </label>
-                        <textarea
-                          required
-                          rows={4}
-                          placeholder="Highlight your previous participation throughout the year, organization skills, and dedication to executing this project..."
-                          value={annualEssay}
-                          onChange={(e) => setAnnualEssay(e.target.value)}
-                          style={{ width: '100%', padding: '0.65rem', border: '1px solid var(--color-border)', fontSize: '0.88rem', lineHeight: '1.5' }}
-                        />
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.35rem', gap: '1rem', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
-                            We do not guarantee you will get what you picked for. We will take into consideration your participation throughout the year.
-                          </span>
-                          <span style={{ fontSize: '0.72rem', color: annualEssay.trim() ? 'var(--color-oxford)' : 'var(--color-text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                            {annualEssay.trim().length} characters
-                          </span>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-                        {isEditingAnnualApp && (
-                          <button type="button" className="btn-secondary" onClick={() => setIsEditingAnnualApp(false)}>
-                            Cancel
-                          </button>
-                        )}
-                        <button
-                          type="submit"
-                          className="btn-primary"
-                          disabled={submittingAnnual}
-                          style={{
-                            backgroundColor: 'var(--color-navy)',
-                            borderColor: 'var(--color-navy)',
-                            opacity: submittingAnnual ? 0.7 : 1,
-                            cursor: submittingAnnual ? 'not-allowed' : 'pointer',
-                          }}
-                        >
-                          <Send size={14} /> {submittingAnnual ? 'Submitting...' : isEditingAnnualApp ? 'Save Changes' : 'Submit Application'}
-                        </button>
-                      </div>
-                    </form>
-                  </div>
+                  );
+                })}
+                {annualProjects.length === 0 && (
+                  <EmptyCanvas icon={<Star size={20} />} title="No Annual Projects Yet" description="Leadership hasn't published annual project offerings yet." />
                 )}
               </div>
             </div>
-          </div>
-        ) : null}
 
-      {/* Project Details Drawer with Comments, Edit & Delete */}
+            <div>
+              <h3 className="font-display" style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.75rem' }}>
+                {myAnnualApp && !isEditingAnnualApp ? 'Your Submitted Application' : 'Submit Preferences'}
+              </h3>
+
+              {myAnnualApp && !isEditingAnnualApp ? (
+                <div className="studio-card" style={{ padding: '1.35rem' }}>
+                  <div style={{ marginBottom: '1rem' }}>
+                    {myAnnualApp.status === 'assigned' ? (
+                      <div style={{ padding: '1rem', borderRadius: '12px', backgroundColor: 'var(--sig-emerald-bg)', border: '1px solid var(--sig-emerald-border)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--sig-emerald-text)', fontWeight: 700 }}>
+                          <CheckCircle2 size={17} /> Selected: {annualProjects.find((p) => p.id === myAnnualApp.assigned_project_id)?.title || 'Annual Project'}
+                        </div>
+                        <p style={{ margin: '0.35rem 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                          Assigned for Semester 1 ({targetAnnualYear}) and ready in Opportunities &amp; Projects.
+                        </p>
+                      </div>
+                    ) : myAnnualApp.status === 'declined' ? (
+                      <div style={{ padding: '1rem', borderRadius: '12px', backgroundColor: 'var(--sig-rose-bg)', border: '1px solid var(--sig-rose-border)', color: 'var(--sig-rose-text)', fontSize: '0.84rem' }}>
+                        <strong>Not Selected This Cycle.</strong> {myAnnualApp.leadership_notes}
+                      </div>
+                    ) : (
+                      <div className="studio-well" style={{ padding: '0.9rem 1rem', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                        <strong style={{ color: 'var(--text-primary)' }}>Under Leadership Review</strong> — choices #1, #2, #3 logged.
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1rem' }}>
+                    {[
+                      { label: '1st Choice', val: annualProjects.find((p) => p.id === myAnnualApp.pick_1)?.title || myAnnualApp.pick_1 || '—' },
+                      { label: '2nd Choice', val: annualProjects.find((p) => p.id === myAnnualApp.pick_2)?.title || myAnnualApp.pick_2 || '—' },
+                      { label: '3rd Choice', val: annualProjects.find((p) => p.id === myAnnualApp.pick_3)?.title || myAnnualApp.pick_3 || '—' },
+                    ].map((row) => (
+                      <div key={row.label} className="studio-well" style={{ padding: '0.7rem 0.9rem', display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
+                        <span className="studio-label">{row.label}</span>
+                        <span style={{ fontWeight: 600, fontSize: '0.86rem' }}>{row.val}</span>
+                      </div>
+                    ))}
+                    <div className="studio-well" style={{ padding: '0.85rem 0.9rem' }}>
+                      <div className="studio-label" style={{ marginBottom: 4 }}>Statement</div>
+                      <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>{myAnnualApp.essay}</p>
+                    </div>
+                  </div>
+
+                  {myAnnualApp.status === 'pending' && (
+                    <div style={{ textAlign: 'right' }}>
+                      <button type="button" className="studio-btn-secondary" onClick={() => setIsEditingAnnualApp(true)}>
+                        Edit Application
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="studio-card" style={{ padding: '1.35rem' }}>
+                  <form onSubmit={handleSubmitAnnualApp} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    {[
+                      { label: '1st Choice Annual Project *', val: pick1, set: setPick1, req: true, opt1: pick2, opt2: pick3 },
+                      { label: '2nd Choice Annual Project (Optional)', val: pick2, set: setPick2, req: false, opt1: pick1, opt2: pick3 },
+                      { label: '3rd Choice Annual Project (Optional)', val: pick3, set: setPick3, req: false, opt1: pick1, opt2: pick2 },
+                    ].map((field) => (
+                      <div key={field.label}>
+                        <label className="studio-label" style={{ display: 'block', marginBottom: 6 }}>{field.label}</label>
+                        <select required={field.req} value={field.val} onChange={(e) => field.set(e.target.value)} className="studio-input">
+                          <option value="">Select a project...</option>
+                          {annualProjects.map((p) => (
+                            <option key={p.id} value={p.id} disabled={p.id === field.opt1 || p.id === field.opt2}>
+                              {p.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ))}
+
+                    <div>
+                      <label className="studio-label" style={{ display: 'block', marginBottom: 6 }}>
+                        Why do you deserve to lead your selected projects? *
+                      </label>
+                      <textarea
+                        required
+                        rows={4}
+                        className="studio-input"
+                        placeholder="Highlight participation, organization, and commitment..."
+                        value={annualEssay}
+                        onChange={(e) => setAnnualEssay(e.target.value)}
+                      />
+                      <div className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                        {annualEssay.trim().length} characters
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                      {isEditingAnnualApp && (
+                        <button type="button" className="studio-btn-secondary" onClick={() => setIsEditingAnnualApp(false)}>
+                          Cancel
+                        </button>
+                      )}
+                      <button type="submit" className="studio-btn-primary" disabled={submittingAnnual}>
+                        <Send size={14} /> {submittingAnnual ? 'Submitting...' : isEditingAnnualApp ? 'Save Changes' : 'Submit Application'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Project Details Focus Sheet */}
       {selectedProject && (
         <ErrorBoundary
           fallbackTitle="Unable to Display Project Details"
@@ -2041,11 +1710,7 @@ export const MyProjectsView: React.FC = () => {
             onUpdated={async () => {
               await loadData();
               if (selectedProject) {
-                const { data } = await supabase
-                  .from('project_proposals')
-                  .select('*')
-                  .eq('id', selectedProject.id)
-                  .maybeSingle();
+                const { data } = await supabase.from('project_proposals').select('*').eq('id', selectedProject.id).maybeSingle();
                 if (data) setSelectedProject(data as ProjectProposal);
               }
             }}
@@ -2053,7 +1718,7 @@ export const MyProjectsView: React.FC = () => {
         </ErrorBoundary>
       )}
 
-      {/* Proposal Modal */}
+      {/* Proposal Composer Modal */}
       <ProjectProposalForm
         isOpen={isFormOpen}
         onClose={() => {
@@ -2072,52 +1737,39 @@ export const MyProjectsView: React.FC = () => {
 
       {/* Complete Project Modal */}
       {completingProject && (
-        <div className="drawer-backdrop" onClick={() => setCompletingProject(null)}>
-          <div
-            className="sharp-card"
-            style={{
-              width: '100%',
-              maxWidth: '480px',
-              margin: 'auto',
-              backgroundColor: 'var(--color-surface)',
-              padding: '2rem',
-              position: 'relative',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.6rem', color: 'var(--color-navy)', margin: '0 0 0.25rem' }}>
+        <div className="studio-modal-backdrop" onClick={() => setCompletingProject(null)}>
+          <div className="studio-modal" style={{ maxWidth: '480px', padding: '1.75rem' }} onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-display" style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 700 }}>
               Conclude Service Project
             </h2>
-            <p style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', margin: '0 0 1.25rem' }}>
-              Mark <strong>{completingProject.project_title}</strong> as completed. If this project incurred expenses, you will be prompted to submit proof of purchase.
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0 0 1.15rem', lineHeight: 1.5 }}>
+              Mark <strong>{completingProject.project_title}</strong> as completed. If this project incurred expenses, you can submit proof of purchase right afterward.
             </p>
 
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
-                Summary of Project Execution & Outcomes
+            <div style={{ marginBottom: '1.15rem' }}>
+              <label className="studio-label" style={{ display: 'block', marginBottom: 6 }}>
+                Execution &amp; Outcome Summary
               </label>
               <textarea
                 rows={3}
-                placeholder="Brief summary of how the event went, attendance, and outcomes..."
+                className="studio-input"
+                placeholder="Brief summary of attendance and outcomes..."
                 value={completeNotes}
                 onChange={(e) => setCompleteNotes(e.target.value)}
-                style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.85rem' }}
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-              <button className="btn-secondary" onClick={() => setCompletingProject(null)}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+              <button type="button" className="studio-btn-secondary" onClick={() => setCompletingProject(null)}>
                 Cancel
               </button>
-              <button className="btn-primary" onClick={handleMarkCompleted}>
+              <button type="button" className="studio-btn-primary" onClick={handleMarkCompleted}>
                 <Check size={14} /> Confirm Completion
               </button>
             </div>
           </div>
         </div>
       )}
-
-
     </div>
   );
 };

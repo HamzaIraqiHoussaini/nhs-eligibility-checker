@@ -48,6 +48,11 @@ CREATE POLICY "Proposals select" ON public.project_proposals FOR SELECT USING (
 DROP POLICY IF EXISTS "Proposals update" ON public.project_proposals;
 CREATE POLICY "Proposals update" ON public.project_proposals FOR UPDATE USING (
   creator_id = auth.uid()
+  OR LOWER(COALESCE(creator_email, '')) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR EXISTS (
+    SELECT 1 FROM unnest(COALESCE(co_leader_emails, ARRAY[]::text[])) AS e
+    WHERE LOWER(e) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  )
   OR EXISTS (
     SELECT 1 FROM public.profiles
     WHERE profiles.id = auth.uid()

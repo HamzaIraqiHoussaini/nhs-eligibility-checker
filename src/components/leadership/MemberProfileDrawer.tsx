@@ -26,6 +26,7 @@ import {
   Trash2,
   Sliders,
 } from 'lucide-react';
+import { MetricRing, SegmentedControl, StatusPill, EmptyCanvas } from '../ui/StudioPrimitives';
 import { useChapterRules } from '../../hooks/useChapterRules';
 import { getRestorationEligibility, getRestoredProfilePayload } from '../../lib/probation';
 import { calculateAccountMetrics, formatRelativeTime } from '../../lib/authTracking';
@@ -314,6 +315,7 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
 
   const attendedCount = attendanceRecords.filter(a => a.status === 'present').length;
   const tardyCount = attendanceRecords.filter(a => a.status === 'tardy').length;
+  const excusedCount = attendanceRecords.filter(a => a.status === 'excused').length;
   const absenceCount = attendanceRecords.filter(a => a.status === 'absent').length;
   const tardiesPerAbsence = rules.tardies_per_absence || 3;
   const absencesForProbation = rules.absences_for_probation || 2;
@@ -479,140 +481,238 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
     }
   };
 
+  const getHealthTheme = (status: string) => {
+    switch (status) {
+      case 'Exemplary':
+        return {
+          bg: 'var(--accent-soft)',
+          color: 'var(--accent-text)',
+          border: 'var(--accent-border)',
+          bar: 'var(--accent)',
+        };
+      case 'Good Standing':
+        return {
+          bg: 'var(--sig-emerald-bg)',
+          color: 'var(--sig-emerald-text)',
+          border: 'var(--sig-emerald-border)',
+          bar: 'var(--sig-emerald)',
+        };
+      case 'Needs Attention':
+        return {
+          bg: 'var(--sig-amber-bg)',
+          color: 'var(--sig-amber-text)',
+          border: 'var(--sig-amber-border)',
+          bar: 'var(--sig-amber)',
+        };
+      default:
+        return {
+          bg: 'var(--sig-rose-bg)',
+          color: 'var(--sig-rose-text)',
+          border: 'var(--sig-rose-border)',
+          bar: 'var(--sig-rose)',
+        };
+    }
+  };
+
+  const getRecencyTheme = (recency: string) => {
+    switch (recency) {
+      case 'active':
+        return {
+          bg: 'var(--sig-emerald-bg)',
+          color: 'var(--sig-emerald-text)',
+          border: 'var(--sig-emerald-border)',
+        };
+      case 'recent':
+        return {
+          bg: 'var(--accent-soft)',
+          color: 'var(--accent-text)',
+          border: 'var(--accent-border)',
+        };
+      case 'dormant':
+        return {
+          bg: 'var(--sig-amber-bg)',
+          color: 'var(--sig-amber-text)',
+          border: 'var(--sig-amber-border)',
+        };
+      default:
+        return {
+          bg: 'var(--sig-rose-bg)',
+          color: 'var(--sig-rose-text)',
+          border: 'var(--sig-rose-border)',
+        };
+    }
+  };
+
+  const healthTheme = getHealthTheme(metrics.healthStatus);
+  const recencyTheme = getRecencyTheme(metrics.recency.recency);
+
   return (
-    <div className="drawer-backdrop" onClick={onClose}>
-      <div className="drawer-panel" onClick={e => e.stopPropagation()}>
-        {/* Header */}
-        <div className="drawer-header">
-          <div>
-            <h2 className="drawer-title">{member.full_name}</h2>
-            <div className="drawer-meta">
-              <span>{member.email}</span>
-              <span style={{ margin: '0 0.5rem' }}>•</span>
-              {member.role === 'supervisor' || member.role === 'past_supervisor' ? (
-                <span style={{ color: 'var(--color-oxford)', fontWeight: 600 }}>Faculty Advisor</span>
-              ) : isLeadership && !member.is_restricted && member.role !== 'graduate' && member.role !== 'past_leadership' && member.role !== 'past_member' && member.role !== 'kicked_out' ? (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <span style={{ color: 'var(--color-text-muted)' }}>Grade:</span>
-                  <select
-                    value={currentGrade || 11}
-                    onChange={(e) => handleUpdateGrade(Number(e.target.value))}
-                    style={{
-                      padding: '0.15rem 0.4rem',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      color: 'var(--color-navy)',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: '2px',
-                      backgroundColor: '#FFFFFF',
-                    }}
-                  >
-                    <option value={10}>10</option>
-                    <option value={11}>11</option>
-                    <option value={12}>12</option>
-                  </select>
-                </span>
-              ) : (
-                <span>Grade {currentGrade || 11}</span>
-              )}
-              <span style={{ margin: '0 0.5rem' }}>•</span>
-              <span style={{ textTransform: 'capitalize', fontWeight: 600, color: member.role === 'graduate' ? '#6D28D9' : member.role === 'supervisor' ? 'var(--color-oxford)' : undefined }}>
-                {member.role === 'supervisor' ? 'Chapter Supervisor' : member.role}
-              </span>
+    <div className="studio-sheet-backdrop" onClick={onClose}>
+      <div
+        className="studio-sheet"
+        style={{
+          maxWidth: '720px',
+          width: '100%',
+          padding: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Sheet Header */}
+        <div
+          style={{
+            padding: '1.35rem 1.5rem 1rem',
+            borderBottom: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--bg-elevated)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.95rem',
+            flexShrink: 0,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%', gap: '1rem' }}>
+            <div>
+              <h2
+                className="font-display"
+                style={{
+                  fontSize: '1.6rem',
+                  fontWeight: 700,
+                  letterSpacing: '-0.025em',
+                  color: 'var(--text-primary)',
+                  margin: '0 0 0.3rem',
+                  lineHeight: 1.15,
+                }}
+              >
+                {member.full_name}
+              </h2>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <span className="font-mono" style={{ fontSize: '0.76rem' }}>{member.email}</span>
+                <span>•</span>
+                {member.role === 'supervisor' || member.role === 'past_supervisor' ? (
+                  <span style={{ color: 'var(--accent-text)', fontWeight: 600 }}>Faculty Advisor</span>
+                ) : isLeadership && !member.is_restricted && member.role !== 'graduate' && member.role !== 'past_leadership' && member.role !== 'past_member' && member.role !== 'kicked_out' ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Grade:</span>
+                    <select
+                      className="studio-input"
+                      value={currentGrade || 11}
+                      onChange={(e) => handleUpdateGrade(Number(e.target.value))}
+                      style={{
+                        width: 'auto',
+                        padding: '0.18rem 0.5rem',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <option value={10}>10</option>
+                      <option value={11}>11</option>
+                      <option value={12}>12</option>
+                    </select>
+                  </span>
+                ) : (
+                  <span>Grade {currentGrade || 11}</span>
+                )}
+                <span>•</span>
+                <StatusPill tone={member.role === 'supervisor' || member.role === 'graduate' || member.role === 'past_leadership' ? 'cobalt' : 'neutral'} style={{ textTransform: 'capitalize' }}>
+                  {member.role === 'supervisor' ? 'Chapter Supervisor' : member.role}
+                </StatusPill>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Profile"
+              className="studio-btn-ghost"
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '9999px',
+                padding: 0,
+                border: '1px solid var(--border-subtle)',
+                flexShrink: 0,
+              }}
+            >
+              <X size={17} />
+            </button>
           </div>
-          <button className="drawer-close-btn" onClick={onClose} aria-label="Close Profile">
-            <X size={20} />
-          </button>
+
+          <div style={{ overflowX: 'auto' }}>
+            <SegmentedControl<DrawerTab>
+              options={[
+                { value: 'overview', label: 'Account Analytics', icon: <Activity size={13} /> },
+                { value: 'logins', label: 'Login Telemetry', count: loginLogs.length > 0 ? loginLogs.length : undefined, icon: <Clock size={13} /> },
+                { value: 'projects', label: 'Projects & Volunteering', icon: <FolderGit2 size={13} /> },
+                { value: 'attendance', label: 'Attendance', icon: <Calendar size={13} /> },
+              ]}
+              value={activeTab}
+              onChange={(val) => setActiveTab(val)}
+            />
+          </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="drawer-tabs">
-          <button
-            type="button"
-            className={`drawer-tab ${activeTab === 'overview' ? 'active' : ''}`}
-            onClick={() => setActiveTab('overview')}
-          >
-            <Activity size={14} />
-            <span>Account Analytics</span>
-          </button>
-          <button
-            type="button"
-            className={`drawer-tab ${activeTab === 'logins' ? 'active' : ''}`}
-            onClick={() => setActiveTab('logins')}
-          >
-            <Clock size={14} />
-            <span>Login Telemetry {loginLogs.length > 0 ? `(${loginLogs.length})` : ''}</span>
-          </button>
-          <button
-            type="button"
-            className={`drawer-tab ${activeTab === 'projects' ? 'active' : ''}`}
-            onClick={() => setActiveTab('projects')}
-          >
-            <FolderGit2 size={14} />
-            <span>Projects & Volunteering</span>
-          </button>
-          <button
-            type="button"
-            className={`drawer-tab ${activeTab === 'attendance' ? 'active' : ''}`}
-            onClick={() => setActiveTab('attendance')}
-          >
-            <Calendar size={14} />
-            <span>Attendance</span>
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="drawer-body">
+        {/* Scrollable Sheet Body */}
+        <div
+          style={{
+            flex: '1 1 auto',
+            overflowY: 'auto',
+            padding: '1.35rem 1.5rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '1.15rem',
+          }}
+        >
           {/* TAB 1: OVERVIEW & ANALYTICS */}
           {activeTab === 'overview' && (
             <>
               {/* Standing Callout Banner */}
               {member.role === 'supervisor' || member.role === 'past_supervisor' ? (
-                <div style={{ padding: '1rem 1.25rem', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <ShieldCheck size={24} color="var(--color-oxford)" />
+                <div className="studio-card" style={{ padding: '1rem 1.2rem', backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <ShieldCheck size={22} color="var(--accent-text)" />
                   <div>
-                    <div style={{ fontWeight: 700, color: 'var(--color-navy)', fontSize: '0.92rem' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.92rem' }}>
                       Faculty Council Supervisor • Advisor
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--color-oxford)' }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                       Casablanca American School Faculty Representative with Stage 2 Project Approval Authority.
                     </div>
                   </div>
                 </div>
               ) : member.role === 'past_leadership' ? (
-                <div style={{ padding: '1rem 1.25rem', backgroundColor: '#EDE9FE', border: '1px solid #DDD6FE', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <Award size={24} color="#6D28D9" />
+                <div className="studio-card" style={{ padding: '1rem 1.2rem', backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <Award size={22} color="var(--accent-text)" />
                   <div>
-                    <div style={{ fontWeight: 700, color: '#6D28D9', fontSize: '0.92rem' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--accent-text)', fontSize: '0.92rem' }}>
                       National Honor Society Past Leadership
                     </div>
-                    <div style={{ fontSize: '0.82rem', color: '#5B21B6', marginTop: '0.2rem' }}>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
                       This leader has completed their executive leadership service and graduated with chapter honors.
                     </div>
                   </div>
                 </div>
               ) : member.role === 'graduate' || member.role === 'past_member' ? (
-                <div style={{ padding: '1rem 1.25rem', backgroundColor: '#EDE9FE', border: '1px solid #DDD6FE', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <Award size={24} color="#6D28D9" />
+                <div className="studio-card" style={{ padding: '1rem 1.2rem', backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <Award size={22} color="var(--accent-text)" />
                   <div>
-                    <div style={{ fontWeight: 700, color: '#6D28D9', fontSize: '0.92rem' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--accent-text)', fontSize: '0.92rem' }}>
                       National Honor Society Graduate
                     </div>
-                    <div style={{ fontSize: '0.82rem', color: '#5B21B6', marginTop: '0.2rem' }}>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
                       This member has completed their active NHS service and graduated with honors.
                     </div>
                   </div>
                 </div>
               ) : member.is_restricted || member.role === 'kicked_out' ? (
-                <div style={{ padding: '1.25rem', backgroundColor: 'var(--color-terracotta-bg)', border: '1px solid #FECACA', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <div className="studio-card" style={{ padding: '1.15rem', backgroundColor: 'var(--sig-rose-bg)', borderColor: 'var(--sig-rose-border)', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <ShieldAlert size={24} color="var(--color-terracotta)" />
+                    <ShieldAlert size={22} color="var(--sig-rose-text)" />
                     <div>
-                      <div style={{ fontWeight: 700, color: 'var(--color-terracotta-text)', fontSize: '0.92rem' }}>
+                      <div style={{ fontWeight: 700, color: 'var(--sig-rose-text)', fontSize: '0.92rem' }}>
                         Chapter Dismissed • Account Restricted
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: '#991B1B' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                         {member.restricted_reason || 'Accumulated 2 probations. Account restricted.'}
                       </div>
                     </div>
@@ -621,21 +721,20 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                   {(() => {
                     const eligibility = getRestorationEligibility(member);
                     return (
-                      <div style={{ borderTop: '1px solid rgba(186, 26, 26, 0.15)', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                        <div style={{ fontSize: '0.75rem', color: '#7f1d1d', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <div style={{ borderTop: '1px solid var(--sig-rose-border)', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                           <span>
-                            <strong>7-Day Appeal Window:</strong> {eligibility.canRestore ? (
-                              <span style={{ color: '#065f46', fontWeight: 600, backgroundColor: '#ecfdf5', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #a7f3d0' }}>
-                                Active • {eligibility.timeRemainingText}
-                              </span>
+                            <strong>7-Day Appeal Window:</strong>{' '}
+                            {eligibility.canRestore ? (
+                              <StatusPill tone="emerald">Active • {eligibility.timeRemainingText}</StatusPill>
                             ) : (
-                              <span style={{ color: '#991b1b', fontStyle: 'italic' }}>
+                              <span style={{ color: 'var(--sig-rose-text)', fontStyle: 'italic' }}>
                                 Expired (&gt;7 days) • Permanent Dismissal
                               </span>
                             )}
                           </span>
                           {eligibility.restrictedDate && (
-                            <span style={{ color: 'var(--color-text-muted)', fontSize: '0.70rem' }}>
+                            <span className="font-mono" style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>
                               Dismissed: {eligibility.restrictedDate.toLocaleDateString()}
                             </span>
                           )}
@@ -644,17 +743,9 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                         {isLeadership && eligibility.canRestore && (
                           <div style={{ marginTop: '0.25rem' }}>
                             <button
-                              className="btn-primary"
-                              style={{
-                                fontSize: '0.78rem',
-                                padding: '0.4rem 0.85rem',
-                                backgroundColor: 'var(--color-oxford)',
-                                borderColor: 'var(--color-oxford)',
-                                color: '#FFFFFF',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.4rem',
-                              }}
+                              type="button"
+                              className="studio-btn-primary"
+                              style={{ fontSize: '0.78rem', padding: '0.42rem 0.9rem' }}
                               disabled={restoring}
                               onClick={handleRestoreMember}
                             >
@@ -668,71 +759,57 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                   })()}
                 </div>
               ) : member.is_on_probation ? (
-                <div style={{ padding: '1rem 1.25rem', backgroundColor: '#FEF3C7', border: '1px solid #FDE68A', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <AlertTriangle size={24} color="var(--color-gold)" />
+                <div className="studio-card" style={{ padding: '1rem 1.2rem', backgroundColor: 'var(--sig-amber-bg)', borderColor: 'var(--sig-amber-border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <AlertTriangle size={22} color="var(--sig-amber-text)" />
                   <div>
-                    <div style={{ fontWeight: 700, color: '#92400E', fontSize: '0.92rem' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--sig-amber-text)', fontSize: '0.92rem' }}>
                       Active Probation #{member.probation_count}
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: '#78350F' }}>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                       Reason: {member.probation_reason} {member.probation_notes ? `(${member.probation_notes})` : ''}
                     </div>
                   </div>
                 </div>
               ) : (
-                <div style={{ padding: '1rem 1.25rem', backgroundColor: 'var(--color-sage-bg)', border: '1px solid #A7F3D0', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <CheckCircle2 size={24} color="var(--color-sage)" />
+                <div className="studio-card" style={{ padding: '1rem 1.2rem', backgroundColor: 'var(--sig-emerald-bg)', borderColor: 'var(--sig-emerald-border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <CheckCircle2 size={22} color="var(--sig-emerald-text)" />
                   <div>
-                    <div style={{ fontWeight: 700, color: 'var(--color-sage-text)', fontSize: '0.92rem' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--sig-emerald-text)', fontSize: '0.92rem' }}>
                       Good Standing • Inducted Member
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: '#065F46' }}>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                       Meeting all academic, conduct, and participation standards.
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Comprehensive Engagement Health Index */}
+              {/* Member Health Telemetry Card */}
               {member.role !== 'supervisor' && member.role !== 'past_supervisor' && member.role !== 'graduate' && member.role !== 'past_leadership' && (
-                <div
-                  style={{
-                    padding: '1.25rem',
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid var(--color-border)',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                <div className="studio-card" style={{ padding: '1.2rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
                     <div>
-                      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-gold-text)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      <div className="studio-eyebrow" style={{ color: 'var(--accent-text)' }}>
                         Member Health Telemetry
                       </div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--color-navy)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <TrendingUp size={18} color="var(--color-oxford)" />
+                      <div className="font-display" style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.18rem' }}>
+                        <TrendingUp size={17} color="var(--accent)" />
                         <span>Account Engagement Index</span>
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <span
-                        style={{
-                          fontSize: '1.35rem',
-                          fontFamily: 'var(--font-serif)',
-                          fontWeight: 700,
-                          color: metrics.healthColor,
-                        }}
-                      >
+                      <span className="font-mono tabular-nums" style={{ fontSize: '1.4rem', fontWeight: 800, color: healthTheme.color }}>
                         {metrics.engagementScore}
-                        <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', fontWeight: 500 }}>/100</span>
+                        <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 500 }}>/100</span>
                       </span>
                       <span
+                        className="studio-pill"
                         style={{
-                          fontSize: '0.75rem',
+                          fontSize: '0.74rem',
                           fontWeight: 700,
-                          padding: '0.25rem 0.65rem',
-                          backgroundColor: metrics.healthBgColor,
-                          color: metrics.healthColor,
-                          border: `1px solid ${metrics.healthColor}33`,
+                          backgroundColor: healthTheme.bg,
+                          color: healthTheme.color,
+                          borderColor: healthTheme.border,
                         }}
                       >
                         {metrics.healthStatus}
@@ -740,54 +817,40 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                     </div>
                   </div>
 
-                  {/* Visual Progress Bar */}
-                  <div style={{ height: '8px', width: '100%', backgroundColor: '#E2E8F0', borderRadius: '4px', overflow: 'hidden', marginBottom: '0.75rem' }}>
+                  <div style={{ height: '8px', width: '100%', backgroundColor: 'var(--bg-well)', borderRadius: '9999px', overflow: 'hidden', marginBottom: '0.75rem', border: '1px solid var(--border-subtle)' }}>
                     <div
                       style={{
                         height: '100%',
                         width: `${metrics.engagementScore}%`,
-                        backgroundColor: metrics.healthColor,
+                        backgroundColor: healthTheme.bar,
+                        borderRadius: '9999px',
                         transition: 'width 0.4s ease',
                       }}
                     />
                   </div>
 
-                  <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', lineHeight: '1.45' }}>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
                     Calculated from Meeting Attendance (40%), Projects Quota (25%), Volunteering Participation (20%), and Portal Login Activity (15%), minus probation adjustments.
                   </div>
                 </div>
               )}
 
               {/* Login Telemetry Snapshot Card */}
-              <div
-                style={{
-                  padding: '1.15rem 1.25rem',
-                  backgroundColor: '#F8FAFC',
-                  border: '1px solid var(--color-border)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.85rem',
-                }}
-              >
+              <div className="studio-well" style={{ padding: '1.15rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <div className="studio-label" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <Clock size={13} />
                     <span>Portal Login Telemetry</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setActiveTab('logins')}
+                    className="studio-btn-ghost"
                     style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--color-oxford)',
-                      fontSize: '0.75rem',
+                      color: 'var(--accent-text)',
+                      fontSize: '0.76rem',
                       fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.2rem',
-                      padding: 0,
+                      padding: '0.2rem 0.5rem',
                     }}
                   >
                     <span>View Session History</span>
@@ -795,21 +858,21 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                   </button>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '0.75rem' }}>
                   <div>
-                    <div style={{ fontSize: '0.70rem', color: 'var(--color-text-muted)' }}>Last Signed In</div>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-navy)', marginTop: '0.15rem' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Last Signed In</div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
                       {metrics.lastLoginFormatted}
                     </div>
-                    <div style={{ marginTop: '0.25rem' }}>
+                    <div style={{ marginTop: '0.3rem' }}>
                       <span
+                        className="studio-pill"
                         style={{
                           fontSize: '0.68rem',
                           fontWeight: 600,
-                          padding: '0.15rem 0.45rem',
-                          backgroundColor: metrics.recency.bgColor,
-                          color: metrics.recency.color,
-                          border: `1px solid ${metrics.recency.borderColor}`,
+                          backgroundColor: recencyTheme.bg,
+                          color: recencyTheme.color,
+                          borderColor: recencyTheme.border,
                         }}
                       >
                         {metrics.recency.label}
@@ -818,68 +881,75 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                   </div>
 
                   <div>
-                    <div style={{ fontSize: '0.70rem', color: 'var(--color-text-muted)' }}>Total Sessions</div>
-                    <div style={{ fontSize: '1.25rem', fontFamily: 'var(--font-serif)', fontWeight: 700, color: 'var(--color-navy)', marginTop: '0.1rem' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Total Sessions</div>
+                    <div className="font-mono tabular-nums" style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.1rem' }}>
                       {metrics.totalLogins}
                     </div>
-                    <div style={{ fontSize: '0.70rem', color: 'var(--color-text-muted)' }}>Portal Logins</div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Portal Logins</div>
                   </div>
 
                   <div>
-                    <div style={{ fontSize: '0.70rem', color: 'var(--color-text-muted)' }}>Member Profile Created</div>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-navy)', marginTop: '0.15rem' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Member Profile Created</div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
                       {metrics.memberSinceFormatted}
                     </div>
-                    <div style={{ fontSize: '0.70rem', color: 'var(--color-text-muted)' }}>{metrics.memberSinceDays} days active</div>
+                    <div className="font-mono tabular-nums" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{metrics.memberSinceDays} days active</div>
                   </div>
                 </div>
               </div>
 
               {/* Semester Participation Audit Banner */}
               {member.role === 'supervisor' || member.role === 'past_supervisor' ? (
-                <div style={{ padding: '0.85rem 1rem', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: '0.82rem', color: 'var(--color-oxford)' }}>
+                <div className="studio-card" style={{ padding: '0.9rem 1rem', backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)', fontSize: '0.82rem', color: 'var(--text-primary)' }}>
                   <strong>Faculty Advisor:</strong> Chapter Supervisor / Teacher. Exempt from all student participation quotas.
                 </div>
               ) : member.role === 'leadership' ? (
-                <div style={{ padding: '0.85rem 1rem', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: '0.82rem', color: 'var(--color-oxford)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div className="studio-card" style={{ padding: '0.9rem 1rem', backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)', fontSize: '0.82rem', color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <div>
                     <strong>Leadership:</strong> Exempt from semester project leadership and volunteering quotas per Chapter Rules.
                   </div>
                   {isLeadership && (
                     <button
                       type="button"
-                      className="btn-secondary"
-                      style={{ fontSize: '0.72rem', padding: '0.25rem 0.6rem', backgroundColor: '#FFFFFF' }}
+                      className="studio-btn-secondary"
+                      style={{ fontSize: '0.74rem', padding: '0.32rem 0.7rem' }}
                       onClick={() => {
                         setActiveTab('projects');
                         setShowManualEntryForm(true);
                       }}
                     >
-                      Manage Participation Counts →
+                      Manage Participation Counts &rarr;
                     </button>
                   )}
                 </div>
               ) : member.role === 'graduate' || member.role === 'past_leadership' ? null : (
-                <div style={{ padding: '1rem', backgroundColor: meetsQuota ? 'var(--color-sage-bg)' : '#FFFBEB', border: meetsQuota ? '1px solid #A7F3D0' : '1px solid #FDE68A' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <strong style={{ fontSize: '0.85rem', color: meetsQuota ? 'var(--color-sage-text)' : '#92400E' }}>
+                <div
+                  className="studio-card"
+                  style={{
+                    padding: '1.05rem 1.2rem',
+                    backgroundColor: meetsQuota ? 'var(--sig-emerald-bg)' : 'var(--sig-amber-bg)',
+                    borderColor: meetsQuota ? 'var(--sig-emerald-border)' : 'var(--sig-amber-border)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <strong style={{ fontSize: '0.86rem', color: meetsQuota ? 'var(--sig-emerald-text)' : 'var(--sig-amber-text)' }}>
                       Semester Participation Audit ({activeSemester?.name || 'Active Semester'})
                     </strong>
-                    <span className="grade-badge" style={{ backgroundColor: meetsQuota ? 'var(--color-sage)' : 'var(--color-gold)', color: '#FFFFFF', fontSize: '0.68rem' }}>
+                    <StatusPill tone={meetsQuota ? 'emerald' : 'amber'}>
                       {rules.no_projects_led_required && rules.no_volunteering_required
                         ? 'Quota Waived'
                         : meetsQuota
                         ? 'Quota Satisfied'
                         : 'Quota Unfulfilled'}
-                    </span>
+                    </StatusPill>
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: meetsQuota ? '#065F46' : '#78350F', display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-primary)', display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                       <span>Projects Led:</span>
-                      <strong>
+                      <strong className="font-mono tabular-nums">
                         {rules.no_projects_led_required ? 'Waived (Exempt)' : `${semLed} / ${rules.required_projects_led} min`}
                       </strong>
-                      <span>{meetsProjects ? '(Satisfied)' : '(Incomplete)'}</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>{meetsProjects ? '(Satisfied)' : '(Incomplete)'}</span>
                       {isLeadership && (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', marginLeft: '0.25rem' }}>
                           <button
@@ -887,7 +957,7 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                             disabled={savingAdjustment || semLed <= 0}
                             onClick={() => handleAdjustCounts(semLed - 1, semesterVolCount)}
                             title="Decrease Projects Led count"
-                            style={{ width: '20px', height: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--color-border)', backgroundColor: '#FFFFFF', color: 'var(--color-navy)', borderRadius: '2px', cursor: semLed <= 0 ? 'not-allowed' : 'pointer', opacity: semLed <= 0 ? 0.5 : 1, padding: 0 }}
+                            style={{ width: '24px', height: '24px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: '6px', cursor: semLed <= 0 ? 'not-allowed' : 'pointer', opacity: semLed <= 0 ? 0.45 : 1, padding: 0 }}
                           >
                             <Minus size={11} />
                           </button>
@@ -896,7 +966,7 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                             disabled={savingAdjustment}
                             onClick={() => handleAdjustCounts(semLed + 1, semesterVolCount)}
                             title="Increase Projects Led count"
-                            style={{ width: '20px', height: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--color-border)', backgroundColor: '#FFFFFF', color: 'var(--color-navy)', borderRadius: '2px', cursor: 'pointer', padding: 0 }}
+                            style={{ width: '24px', height: '24px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: '6px', cursor: 'pointer', padding: 0 }}
                           >
                             <Plus size={11} />
                           </button>
@@ -905,10 +975,10 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                     </span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                       <span>Times Volunteered:</span>
-                      <strong>
+                      <strong className="font-mono tabular-nums">
                         {rules.no_volunteering_required ? 'Waived (Exempt)' : `${semesterVolCount} / ${rules.required_volunteering} min`}
                       </strong>
-                      <span>{meetsVolunteering ? '(Satisfied)' : '(Incomplete)'}</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>{meetsVolunteering ? '(Satisfied)' : '(Incomplete)'}</span>
                       {isLeadership && (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', marginLeft: '0.25rem' }}>
                           <button
@@ -916,7 +986,7 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                             disabled={savingAdjustment || semesterVolCount <= 0}
                             onClick={() => handleAdjustCounts(semLed, semesterVolCount - 1)}
                             title="Decrease Times Volunteered count"
-                            style={{ width: '20px', height: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--color-border)', backgroundColor: '#FFFFFF', color: 'var(--color-navy)', borderRadius: '2px', cursor: semesterVolCount <= 0 ? 'not-allowed' : 'pointer', opacity: semesterVolCount <= 0 ? 0.5 : 1, padding: 0 }}
+                            style={{ width: '24px', height: '24px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: '6px', cursor: semesterVolCount <= 0 ? 'not-allowed' : 'pointer', opacity: semesterVolCount <= 0 ? 0.45 : 1, padding: 0 }}
                           >
                             <Minus size={11} />
                           </button>
@@ -925,7 +995,7 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                             disabled={savingAdjustment}
                             onClick={() => handleAdjustCounts(semLed, semesterVolCount + 1)}
                             title="Increase Times Volunteered count"
-                            style={{ width: '20px', height: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--color-border)', backgroundColor: '#FFFFFF', color: 'var(--color-navy)', borderRadius: '2px', cursor: 'pointer', padding: 0 }}
+                            style={{ width: '24px', height: '24px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: '6px', cursor: 'pointer', padding: 0 }}
                           >
                             <Plus size={11} />
                           </button>
@@ -934,28 +1004,17 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                     </span>
                   </div>
                   {isLeadership && (
-                    <div style={{ marginTop: '0.6rem', paddingTop: '0.5rem', borderTop: '1px dashed rgba(0,0,0,0.12)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
+                    <div style={{ marginTop: '0.7rem', paddingTop: '0.6rem', borderTop: '1px dashed var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                         Need to credit an off-system project or arrange counts?
                       </span>
                       <button
                         type="button"
+                        className="studio-btn-secondary"
+                        style={{ fontSize: '0.74rem', padding: '0.3rem 0.7rem' }}
                         onClick={() => {
                           setActiveTab('projects');
                           setShowManualEntryForm(true);
-                        }}
-                        style={{
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          color: 'var(--color-oxford)',
-                          backgroundColor: '#FFFFFF',
-                          border: '1px solid var(--color-oxford)',
-                          padding: '0.22rem 0.6rem',
-                          borderRadius: '2px',
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.3rem',
                         }}
                       >
                         <Plus size={12} />
@@ -964,69 +1023,95 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                     </div>
                   )}
                   {!meetsQuota && (
-                    <div style={{ fontSize: '0.72rem', color: '#92400E', marginTop: '0.4rem', fontStyle: 'italic' }}>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--sig-amber-text)', marginTop: '0.45rem', fontStyle: 'italic' }}>
                       *Rule: Members failing to satisfy semester participation requirements trigger Chapter Probation.
                     </div>
                   )}
                 </div>
               )}
 
-              {/* 6-Card Quick Metrics Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.65rem' }}>
-                <div style={{ padding: '0.85rem 0.65rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', textAlign: 'center' }}>
-                  <div className="kpi-label" style={{ fontSize: '0.68rem' }}>Attendance Rate</div>
-                  <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', fontWeight: 700, color: metrics.attendanceRatePercent < 80 ? 'var(--color-terracotta)' : 'var(--color-navy)' }}>
-                    {metrics.attendanceRatePercent}%
+              {/* Attendance Gauge Spotlight + Telemetry Metrics Grid */}
+              <div className="studio-card" style={{ padding: '1.15rem 1.25rem', display: 'flex', alignItems: 'center', gap: '1.35rem', flexWrap: 'wrap' }}>
+                <MetricRing
+                  percent={metrics.attendanceRatePercent}
+                  size={108}
+                  strokeWidth={9}
+                  color={metrics.attendanceRatePercent < 80 ? 'var(--sig-rose)' : 'var(--sig-emerald)'}
+                  centerLabel={`${metrics.attendanceRatePercent}%`}
+                  centerSublabel={`(${metrics.rawAttendanceRatePercent}%)`}
+                />
+                <div style={{ flex: '1 1 220px' }}>
+                  <div className="studio-label" style={{ marginBottom: '0.25rem' }}>Attendance Rate</div>
+                  <div
+                    className="font-mono tabular-nums"
+                    title="Main rate excludes excused absences; rate in parentheses includes all scheduled meetings"
+                    style={{
+                      fontSize: '1.45rem',
+                      fontWeight: 700,
+                      color: metrics.attendanceRatePercent < 80 ? 'var(--sig-rose-text)' : 'var(--text-primary)',
+                    }}
+                  >
+                    {metrics.attendanceRatePercent}%{' '}
+                    <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                      ({metrics.rawAttendanceRatePercent}%)
+                    </span>
                   </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)' }}>{attendedCount} of {attendanceRecords.length} meetings</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                    {attendedCount + tardyCount} of {attendanceRecords.length} meetings attended
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: excusedCount > 0 ? 'var(--accent-text)' : 'var(--text-muted)', marginTop: '0.15rem', fontWeight: excusedCount > 0 ? 600 : 400 }}>
+                    {excusedCount} excused {excusedCount === 1 ? 'absence' : 'absences'}
+                  </div>
                 </div>
+              </div>
 
-                <div style={{ padding: '0.85rem 0.65rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', textAlign: 'center' }}>
-                  <div className="kpi-label" style={{ fontSize: '0.68rem' }}>Effective Absences</div>
-                  <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', fontWeight: 700, color: effectiveAbsences >= absencesForProbation ? 'var(--color-terracotta)' : 'var(--color-navy)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem' }}>
+                <div className="studio-well" style={{ padding: '0.9rem 0.8rem', textAlign: 'center' }}>
+                  <div className="studio-label" style={{ fontSize: '0.66rem' }}>Effective Absences</div>
+                  <div className="font-mono tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 700, color: effectiveAbsences >= absencesForProbation ? 'var(--sig-rose-text)' : 'var(--text-primary)', marginTop: '0.2rem' }}>
                     {effectiveAbsences}
                   </div>
-                  <div style={{ fontSize: '0.68rem', color: effectiveAbsences >= absencesForProbation ? 'var(--color-terracotta)' : 'var(--color-sage-text)' }}>
+                  <div style={{ fontSize: '0.72rem', color: effectiveAbsences >= absencesForProbation ? 'var(--sig-rose-text)' : 'var(--sig-emerald-text)' }}>
                     {effectiveAbsences >= absencesForProbation ? 'Triggered Probation' : `${metrics.absencesLeftBeforeProbation} left to probation`}
                   </div>
                 </div>
 
-                <div style={{ padding: '0.85rem 0.65rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', textAlign: 'center' }}>
-                  <div className="kpi-label" style={{ fontSize: '0.68rem' }}>Projects Led</div>
-                  <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-navy)' }}>
+                <div className="studio-well" style={{ padding: '0.9rem 0.8rem', textAlign: 'center' }}>
+                  <div className="studio-label" style={{ fontSize: '0.66rem' }}>Projects Led</div>
+                  <div className="font-mono tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
                     {lifetimeLedCount}
                   </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--color-sage-text)', fontWeight: 600 }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--sig-emerald-text)', fontWeight: 600 }}>
                     {semLed} active semester
                   </div>
                 </div>
 
-                <div style={{ padding: '0.85rem 0.65rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', textAlign: 'center' }}>
-                  <div className="kpi-label" style={{ fontSize: '0.68rem' }}>Volunteered</div>
-                  <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-navy)' }}>
+                <div className="studio-well" style={{ padding: '0.9rem 0.8rem', textAlign: 'center' }}>
+                  <div className="studio-label" style={{ fontSize: '0.66rem' }}>Volunteered</div>
+                  <div className="font-mono tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
                     {lifetimeVolCount}
                   </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                     {semesterVolCount} active semester
                   </div>
                 </div>
 
-                <div style={{ padding: '0.85rem 0.65rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', textAlign: 'center' }}>
-                  <div className="kpi-label" style={{ fontSize: '0.68rem' }}>Proposals</div>
-                  <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-oxford)' }}>
+                <div className="studio-well" style={{ padding: '0.9rem 0.8rem', textAlign: 'center' }}>
+                  <div className="studio-label" style={{ fontSize: '0.66rem' }}>Proposals</div>
+                  <div className="font-mono tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--accent-text)', marginTop: '0.2rem' }}>
                     {allProposals.length}
                   </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                     {pendingProposals.length} in review
                   </div>
                 </div>
 
-                <div style={{ padding: '0.85rem 0.65rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', textAlign: 'center' }}>
-                  <div className="kpi-label" style={{ fontSize: '0.68rem' }}>Probations</div>
-                  <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', fontWeight: 700, color: (member.probation_count || 0) > 0 ? 'var(--color-terracotta)' : 'var(--color-sage-text)' }}>
+                <div className="studio-well" style={{ padding: '0.9rem 0.8rem', textAlign: 'center' }}>
+                  <div className="studio-label" style={{ fontSize: '0.66rem' }}>Probations</div>
+                  <div className="font-mono tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 700, color: (member.probation_count || 0) > 0 ? 'var(--sig-rose-text)' : 'var(--sig-emerald-text)', marginTop: '0.2rem' }}>
                     {member.probation_count || 0}
                   </div>
-                  <div style={{ fontSize: '0.68rem', color: member.is_on_probation ? '#92400E' : 'var(--color-text-muted)' }}>
+                  <div style={{ fontSize: '0.72rem', color: member.is_on_probation ? 'var(--sig-amber-text)' : 'var(--text-muted)' }}>
                     {member.is_on_probation ? 'Active Probation' : 'Clean Standing'}
                   </div>
                 </div>
@@ -1036,29 +1121,23 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
 
           {/* TAB 2: LOGIN TELEMETRY & SESSIONS */}
           {activeTab === 'logins' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
                 <div>
-                  <div className="drawer-section-title" style={{ margin: 0, border: 'none', padding: 0 }}>
+                  <div className="font-display" style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                     Member Login Telemetry ({metrics.totalLogins} Lifetime Sessions)
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                     Authentications captured across Web, Mobile, and Tablet devices.
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="studio-btn-secondary"
                   onClick={fetchLoginLogs}
                   disabled={loadingLogs}
-                  style={{
-                    fontSize: '0.75rem',
-                    padding: '0.35rem 0.75rem',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                  }}
+                  style={{ fontSize: '0.76rem', padding: '0.38rem 0.8rem' }}
                   title="Refresh login telemetry logs"
                 >
                   <RefreshCw size={12} className={loadingLogs ? 'animate-spin' : ''} />
@@ -1066,12 +1145,12 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                 </button>
               </div>
 
-              {/* Login Status Card */}
               <div
+                className="studio-card"
                 style={{
-                  padding: '1rem',
-                  backgroundColor: metrics.recency.bgColor,
-                  border: `1px solid ${metrics.recency.borderColor}`,
+                  padding: '1rem 1.2rem',
+                  backgroundColor: recencyTheme.bg,
+                  borderColor: recencyTheme.border,
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -1080,49 +1159,44 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '0.70rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: metrics.recency.color, fontWeight: 700 }}>
-                    Current Activity Status
-                  </div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 700, color: metrics.recency.color, marginTop: '0.15rem' }}>
+                  <div className="studio-label" style={{ color: recencyTheme.color }}>Current Activity Status</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 700, color: recencyTheme.color, marginTop: '0.18rem' }}>
                     {metrics.recency.label}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.15rem' }}>
-                    Last logged in: {member.last_login_at ? new Date(member.last_login_at).toLocaleString() : 'Never'}
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                    Last logged in: <span className="font-mono">{member.last_login_at ? new Date(member.last_login_at).toLocaleString() : 'Never'}</span>
                   </div>
                 </div>
 
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '0.70rem', color: 'var(--color-text-muted)' }}>Total Sessions</div>
-                  <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', fontWeight: 700, color: 'var(--color-navy)' }}>
+                  <div className="studio-label">Total Sessions</div>
+                  <div className="font-mono tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                     {metrics.totalLogins}
                   </div>
                 </div>
               </div>
 
-              {/* Sessions Table */}
               <div>
-                <div style={{ fontSize: '0.80rem', fontWeight: 700, color: 'var(--color-navy)', marginBottom: '0.65rem' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.65rem' }}>
                   Recent Authentication Sessions ({loginLogs.length} logged events)
                 </div>
 
                 {loadingLogs ? (
-                  <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>
+                  <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
                     Loading session logs...
                   </div>
                 ) : loginLogs.length === 0 ? (
-                  <div style={{ padding: '1.5rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', textAlign: 'center' }}>
-                    <Clock size={28} color="var(--color-text-muted)" style={{ margin: '0 auto 0.5rem' }} />
-                    <div style={{ fontWeight: 600, color: 'var(--color-navy)', fontSize: '0.88rem' }}>
-                      No Login Sessions Logged Yet
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.25rem', maxWidth: '380px', margin: '0.25rem auto 0' }}>
-                      {member.last_login_at
-                        ? `Last login was recorded at ${new Date(member.last_login_at).toLocaleString()}. Individual session audit logs start from the current release.`
-                        : 'This member has not signed in to their CAS NHS account yet.'}
-                    </div>
-                  </div>
+                  <EmptyCanvas
+                    icon={<Clock size={24} />}
+                    title="No Login Sessions Logged Yet"
+                    description={
+                      member.last_login_at
+                        ? `Last login recorded at ${new Date(member.last_login_at).toLocaleString()}. Individual session audit logs start from the current release.`
+                        : 'This member has not signed in to their CAS NHS account yet.'
+                    }
+                  />
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                     {loginLogs.map((log) => {
                       const logDate = new Date(log.logged_in_at);
                       const isDesktop = log.device_type === 'Desktop';
@@ -1131,24 +1205,24 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                       return (
                         <div
                           key={log.id}
+                          className="studio-well"
                           style={{
-                            padding: '0.75rem 1rem',
-                            backgroundColor: '#FFFFFF',
-                            border: '1px solid var(--color-border)',
+                            padding: '0.78rem 1rem',
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
+                            gap: '0.75rem',
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                             <div
                               style={{
-                                width: '34px',
-                                height: '34px',
-                                borderRadius: '50%',
-                                backgroundColor: '#EFF6FF',
-                                color: 'var(--color-oxford)',
+                                width: '36px',
+                                height: '36px',
+                                borderRadius: '9999px',
+                                backgroundColor: 'var(--accent-soft)',
+                                border: '1px solid var(--accent-border)',
+                                color: 'var(--accent-text)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -1159,29 +1233,16 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                             </div>
 
                             <div>
-                              <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--color-navy)' }}>
+                              <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                                 {log.browser || 'Web Browser'} • {log.device_type || 'Desktop'}
                               </div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
+                              <div className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                                 {logDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} at {logDate.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                               </div>
                             </div>
                           </div>
 
-                          <div style={{ textAlign: 'right' }}>
-                            <span
-                              style={{
-                                fontSize: '0.70rem',
-                                fontWeight: 600,
-                                padding: '0.15rem 0.5rem',
-                                backgroundColor: '#F1F5F9',
-                                color: 'var(--color-navy)',
-                                border: '1px solid var(--color-border)',
-                              }}
-                            >
-                              {formatRelativeTime(log.logged_in_at)}
-                            </span>
-                          </div>
+                          <StatusPill tone="neutral">{formatRelativeTime(log.logged_in_at)}</StatusPill>
                         </div>
                       );
                     })}
@@ -1194,39 +1255,23 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
           {/* TAB 3: PROJECTS & VOLUNTEERING */}
           {activeTab === 'projects' && (
             <>
-              {/* Leadership Participation & Count Arrangement Controls */}
               {isLeadership && member.role !== 'supervisor' && member.role !== 'past_supervisor' && (
-                <section
-                  style={{
-                    padding: '1.1rem',
-                    backgroundColor: '#F8FAFC',
-                    border: '1px solid #CBD5E1',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.85rem',
-                  }}
-                >
+                <section className="studio-well" style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem' }}>
                     <div>
-                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--color-oxford)', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <div className="studio-label" style={{ color: 'var(--accent-text)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                         <Sliders size={13} />
-                        <span>Leadership Participation & Count Controls</span>
+                        <span>Leadership Participation &amp; Count Controls</span>
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: '0.15rem' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                         Arrange active semester counts or manually log off-system projects led and volunteering credits.
                       </div>
                     </div>
                     <button
                       type="button"
-                      className="btn-primary"
+                      className="studio-btn-primary"
                       onClick={() => setShowManualEntryForm(!showManualEntryForm)}
-                      style={{
-                        fontSize: '0.75rem',
-                        padding: '0.35rem 0.75rem',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                      }}
+                      style={{ fontSize: '0.76rem', padding: '0.38rem 0.85rem' }}
                     >
                       <Plus size={13} />
                       <span>{showManualEntryForm ? 'Close Activity Logger' : 'Add Manual Credit'}</span>
@@ -1234,32 +1279,29 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                   </div>
 
                   {adjustmentFeedback && (
-                    <div style={{ padding: '0.5rem 0.75rem', backgroundColor: 'var(--color-sage-bg)', border: '1px solid #A7F3D0', color: 'var(--color-sage-text)', fontSize: '0.78rem', fontWeight: 600 }}>
+                    <div className="studio-card" style={{ padding: '0.55rem 0.85rem', backgroundColor: 'var(--sig-emerald-bg)', borderColor: 'var(--sig-emerald-border)', color: 'var(--sig-emerald-text)', fontSize: '0.78rem', fontWeight: 600 }}>
                       {adjustmentFeedback}
                     </div>
                   )}
 
-                  {/* Direct Count Arrangement Boxes */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem' }}>
-                    {/* Projects Led Count Arranger */}
-                    <div style={{ padding: '0.8rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)' }}>
-                      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-navy)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        Projects Led Count
-                      </div>
+                  <div className="responsive-two-col" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem' }}>
+                    <div className="studio-card" style={{ padding: '0.9rem' }}>
+                      <div className="studio-label">Projects Led Count</div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.45rem' }}>
                         <button
                           type="button"
                           disabled={savingAdjustment || semLed <= 0}
                           onClick={() => handleAdjustCounts(semLed - 1, semesterVolCount)}
                           style={{
-                            width: '28px',
-                            height: '28px',
+                            width: '30px',
+                            height: '30px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            border: '1px solid var(--color-border)',
-                            backgroundColor: '#F8FAFC',
-                            color: 'var(--color-navy)',
+                            border: '1px solid var(--border-strong)',
+                            borderRadius: '8px',
+                            backgroundColor: 'var(--bg-well)',
+                            color: 'var(--text-primary)',
                             cursor: semLed <= 0 ? 'not-allowed' : 'pointer',
                             opacity: semLed <= 0 ? 0.5 : 1,
                           }}
@@ -1279,16 +1321,8 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                               handleAdjustCounts(val, semesterVolCount);
                             }
                           }}
-                          style={{
-                            width: '54px',
-                            height: '28px',
-                            textAlign: 'center',
-                            fontFamily: 'var(--font-serif)',
-                            fontSize: '1.1rem',
-                            fontWeight: 700,
-                            color: 'var(--color-navy)',
-                            border: '1px solid var(--color-border)',
-                          }}
+                          className="studio-input font-mono tabular-nums"
+                          style={{ width: '58px', height: '30px', textAlign: 'center', padding: '0.2rem', fontSize: '1rem', fontWeight: 700 }}
                           aria-label="Projects Led Count"
                         />
                         <button
@@ -1296,14 +1330,15 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                           disabled={savingAdjustment}
                           onClick={() => handleAdjustCounts(semLed + 1, semesterVolCount)}
                           style={{
-                            width: '28px',
-                            height: '28px',
+                            width: '30px',
+                            height: '30px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            border: '1px solid var(--color-border)',
-                            backgroundColor: '#F8FAFC',
-                            color: 'var(--color-navy)',
+                            border: '1px solid var(--border-strong)',
+                            borderRadius: '8px',
+                            backgroundColor: 'var(--bg-well)',
+                            color: 'var(--text-primary)',
                             cursor: 'pointer',
                           }}
                           title="Increase Projects Led count"
@@ -1311,35 +1346,33 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                           <Plus size={14} />
                         </button>
                       </div>
-                      <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', marginTop: '0.4rem' }}>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>
                         System: {participation.systemSemesterLedCount} • Manual Logs: {participation.manualSemesterLedEntries.length}
                         {participation.ledAdjustment !== 0 && (
-                          <span style={{ color: 'var(--color-oxford)', fontWeight: 700 }}>
+                          <span style={{ color: 'var(--accent-text)', fontWeight: 700 }}>
                             {' '}• Adj: {participation.ledAdjustment > 0 ? `+${participation.ledAdjustment}` : participation.ledAdjustment}
                           </span>
                         )}
                       </div>
                     </div>
 
-                    {/* Volunteering Count Arranger */}
-                    <div style={{ padding: '0.8rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)' }}>
-                      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-navy)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        Times Volunteered Count
-                      </div>
+                    <div className="studio-card" style={{ padding: '0.9rem' }}>
+                      <div className="studio-label">Times Volunteered Count</div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.45rem' }}>
                         <button
                           type="button"
                           disabled={savingAdjustment || semesterVolCount <= 0}
                           onClick={() => handleAdjustCounts(semLed, semesterVolCount - 1)}
                           style={{
-                            width: '28px',
-                            height: '28px',
+                            width: '30px',
+                            height: '30px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            border: '1px solid var(--color-border)',
-                            backgroundColor: '#F8FAFC',
-                            color: 'var(--color-navy)',
+                            border: '1px solid var(--border-strong)',
+                            borderRadius: '8px',
+                            backgroundColor: 'var(--bg-well)',
+                            color: 'var(--text-primary)',
                             cursor: semesterVolCount <= 0 ? 'not-allowed' : 'pointer',
                             opacity: semesterVolCount <= 0 ? 0.5 : 1,
                           }}
@@ -1359,16 +1392,8 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                               handleAdjustCounts(semLed, val);
                             }
                           }}
-                          style={{
-                            width: '54px',
-                            height: '28px',
-                            textAlign: 'center',
-                            fontFamily: 'var(--font-serif)',
-                            fontSize: '1.1rem',
-                            fontWeight: 700,
-                            color: 'var(--color-navy)',
-                            border: '1px solid var(--color-border)',
-                          }}
+                          className="studio-input font-mono tabular-nums"
+                          style={{ width: '58px', height: '30px', textAlign: 'center', padding: '0.2rem', fontSize: '1rem', fontWeight: 700 }}
                           aria-label="Times Volunteered Count"
                         />
                         <button
@@ -1376,14 +1401,15 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                           disabled={savingAdjustment}
                           onClick={() => handleAdjustCounts(semLed, semesterVolCount + 1)}
                           style={{
-                            width: '28px',
-                            height: '28px',
+                            width: '30px',
+                            height: '30px',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            border: '1px solid var(--color-border)',
-                            backgroundColor: '#F8FAFC',
-                            color: 'var(--color-navy)',
+                            border: '1px solid var(--border-strong)',
+                            borderRadius: '8px',
+                            backgroundColor: 'var(--bg-well)',
+                            color: 'var(--text-primary)',
                             cursor: 'pointer',
                           }}
                           title="Increase Times Volunteered count"
@@ -1391,10 +1417,10 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                           <Plus size={14} />
                         </button>
                       </div>
-                      <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', marginTop: '0.4rem' }}>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>
                         System: {participation.systemSemesterVolCount} • Manual Logs: {participation.manualSemesterVolEntries.length}
                         {participation.volAdjustment !== 0 && (
-                          <span style={{ color: 'var(--color-oxford)', fontWeight: 700 }}>
+                          <span style={{ color: 'var(--accent-text)', fontWeight: 700 }}>
                             {' '}• Adj: {participation.volAdjustment > 0 ? `+${participation.volAdjustment}` : participation.volAdjustment}
                           </span>
                         )}
@@ -1403,7 +1429,7 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                   </div>
 
                   {(participation.ledAdjustment !== 0 || participation.volAdjustment !== 0) && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--color-oxford)', backgroundColor: '#EFF6FF', padding: '0.45rem 0.7rem', border: '1px solid #BFDBFE' }}>
+                    <div className="studio-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--accent-text)', backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)', padding: '0.55rem 0.85rem' }}>
                       <span>
                         Manual count offset active ({participation.ledAdjustment >= 0 ? `+${participation.ledAdjustment}` : participation.ledAdjustment} Led, {participation.volAdjustment >= 0 ? `+${participation.volAdjustment}` : participation.volAdjustment} Vol).
                       </span>
@@ -1411,63 +1437,32 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                         type="button"
                         onClick={handleResetAdjustments}
                         disabled={savingAdjustment}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: 'var(--color-oxford)',
-                          fontWeight: 700,
-                          textDecoration: 'underline',
-                          cursor: 'pointer',
-                          fontSize: '0.72rem',
-                          padding: 0,
-                        }}
+                        className="studio-btn-ghost"
+                        style={{ color: 'var(--accent-text)', fontWeight: 700, textDecoration: 'underline', fontSize: '0.74rem', padding: '0.15rem 0.4rem' }}
                       >
                         Reset Offsets to 0
                       </button>
                     </div>
                   )}
 
-                  {/* Add Manual Participation Entry Form */}
                   {showManualEntryForm && (
-                    <form
-                      onSubmit={handleAddManualEntry}
-                      style={{
-                        padding: '0.9rem',
-                        backgroundColor: '#FFFFFF',
-                        border: '1px solid var(--color-oxford)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.75rem',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-navy)' }}>
+                    <form onSubmit={handleAddManualEntry} className="studio-card" style={{ padding: '1rem', borderColor: 'var(--accent-border)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                         Log Manual Participation Credit for {member.full_name}
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.65rem' }}>
+                      <div className="responsive-two-col" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.65rem' }}>
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
-                            Credit Type
-                          </label>
-                          <select
-                            value={manualType}
-                            onChange={(e) => setManualType(e.target.value as ManualParticipationType)}
-                            style={{ width: '100%', padding: '0.45rem', fontSize: '0.8rem', border: '1px solid var(--color-border)' }}
-                          >
+                          <label className="studio-label" style={{ display: 'block', marginBottom: '0.25rem' }}>Credit Type</label>
+                          <select className="studio-input" value={manualType} onChange={(e) => setManualType(e.target.value as ManualParticipationType)} style={{ fontSize: '0.8rem' }}>
                             <option value="volunteered">Volunteered at Project (+1 Volunteered)</option>
                             <option value="led">Led / Co-Led Project (+1 Projects Led)</option>
                           </select>
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
-                            Project Source
-                          </label>
-                          <select
-                            value={manualSource}
-                            onChange={(e) => setManualSource(e.target.value as 'existing' | 'custom')}
-                            style={{ width: '100%', padding: '0.45rem', fontSize: '0.8rem', border: '1px solid var(--color-border)' }}
-                          >
+                          <label className="studio-label" style={{ display: 'block', marginBottom: '0.25rem' }}>Project Source</label>
+                          <select className="studio-input" value={manualSource} onChange={(e) => setManualSource(e.target.value as 'existing' | 'custom')} style={{ fontSize: '0.8rem' }}>
                             <option value="custom">Custom / Off-System Project Title</option>
                             <option value="existing">Link Existing Chapter Project</option>
                           </select>
@@ -1476,14 +1471,8 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
 
                       {manualSource === 'existing' ? (
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
-                            Select Chapter Project
-                          </label>
-                          <select
-                            value={selectedProjectId}
-                            onChange={(e) => setSelectedProjectId(e.target.value)}
-                            style={{ width: '100%', padding: '0.45rem', fontSize: '0.8rem', border: '1px solid var(--color-border)' }}
-                          >
+                          <label className="studio-label" style={{ display: 'block', marginBottom: '0.25rem' }}>Select Chapter Project</label>
+                          <select className="studio-input" value={selectedProjectId} onChange={(e) => setSelectedProjectId(e.target.value)} style={{ fontSize: '0.8rem' }}>
                             <option value="">— Select a project ({chapterProposals.length} available) —</option>
                             {chapterProposals.map((p) => (
                               <option key={p.id} value={p.id}>
@@ -1493,80 +1482,42 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                           </select>
                         </div>
                       ) : (
-                        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.65rem' }}>
+                        <div className="responsive-two-col" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.65rem' }}>
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
-                              Project / Event Title *
-                            </label>
-                            <input
-                              type="text"
-                              value={customProjectTitle}
-                              onChange={(e) => setCustomProjectTitle(e.target.value)}
-                              placeholder="e.g., Winter Food Drive, Tutoring Session..."
-                              style={{ width: '100%', padding: '0.45rem', fontSize: '0.8rem', border: '1px solid var(--color-border)' }}
-                            />
+                            <label className="studio-label" style={{ display: 'block', marginBottom: '0.25rem' }}>Project / Event Title *</label>
+                            <input type="text" className="studio-input" value={customProjectTitle} onChange={(e) => setCustomProjectTitle(e.target.value)} placeholder="e.g., Winter Food Drive, Tutoring Session..." style={{ fontSize: '0.8rem' }} />
                           </div>
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
-                              Event Date
-                            </label>
-                            <input
-                              type="date"
-                              value={manualEventDate}
-                              onChange={(e) => setManualEventDate(e.target.value)}
-                              style={{ width: '100%', padding: '0.45rem', fontSize: '0.8rem', border: '1px solid var(--color-border)' }}
-                            />
+                            <label className="studio-label" style={{ display: 'block', marginBottom: '0.25rem' }}>Event Date</label>
+                            <input type="date" className="studio-input" value={manualEventDate} onChange={(e) => setManualEventDate(e.target.value)} style={{ fontSize: '0.8rem' }} />
                           </div>
                         </div>
                       )}
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.65rem' }}>
+                      <div className="responsive-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.65rem' }}>
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
-                            Location
-                          </label>
-                          <input
-                            type="text"
-                            value={manualLocation}
-                            onChange={(e) => setManualLocation(e.target.value)}
-                            placeholder="CAS Campus"
-                            style={{ width: '100%', padding: '0.45rem', fontSize: '0.8rem', border: '1px solid var(--color-border)' }}
-                          />
+                          <label className="studio-label" style={{ display: 'block', marginBottom: '0.25rem' }}>Location</label>
+                          <input type="text" className="studio-input" value={manualLocation} onChange={(e) => setManualLocation(e.target.value)} placeholder="CAS Campus" style={{ fontSize: '0.8rem' }} />
                         </div>
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
-                            Role / Verification Notes
-                          </label>
+                          <label className="studio-label" style={{ display: 'block', marginBottom: '0.25rem' }}>Role / Verification Notes</label>
                           <input
                             type="text"
+                            className="studio-input"
                             value={manualRoleDesc}
                             onChange={(e) => setManualRoleDesc(e.target.value)}
                             placeholder={manualType === 'led' ? 'e.g., Co-led off-portal event' : 'e.g., Volunteered 3 hours at booth'}
-                            style={{ width: '100%', padding: '0.45rem', fontSize: '0.8rem', border: '1px solid var(--color-border)' }}
+                            style={{ fontSize: '0.8rem' }}
                           />
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={() => setShowManualEntryForm(false)}
-                          style={{ fontSize: '0.75rem', padding: '0.35rem 0.75rem' }}
-                        >
+                        <button type="button" className="studio-btn-secondary" onClick={() => setShowManualEntryForm(false)} style={{ fontSize: '0.76rem', padding: '0.35rem 0.78rem' }}>
                           Cancel
                         </button>
-                        <button
-                          type="submit"
-                          className="btn-primary"
-                          disabled={savingManualEntry}
-                          style={{ fontSize: '0.75rem', padding: '0.35rem 0.85rem' }}
-                        >
-                          {savingManualEntry
-                            ? 'Saving...'
-                            : manualType === 'led'
-                            ? 'Save Project Led Credit'
-                            : 'Save Volunteering Credit'}
+                        <button type="submit" className="studio-btn-primary" disabled={savingManualEntry} style={{ fontSize: '0.76rem', padding: '0.35rem 0.85rem' }}>
+                          {savingManualEntry ? 'Saving...' : manualType === 'led' ? 'Save Project Led Credit' : 'Save Volunteering Credit'}
                         </button>
                       </div>
                     </form>
@@ -1575,57 +1526,58 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
               )}
 
               {/* Approved Projects Led */}
-              <section>
-                <div className="drawer-section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <span>Approved Projects Led or Co-Led ({lifetimeLedCount})</span>
+              <section style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <span className="studio-eyebrow" style={{ color: 'var(--text-primary)' }}>
+                    Approved Projects Led or Co-Led ({lifetimeLedCount})
+                  </span>
                   {participation.ledAdjustment !== 0 && (
-                    <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--color-oxford)', backgroundColor: '#EFF6FF', padding: '0.1rem 0.45rem', border: '1px solid #BFDBFE' }}>
-                      Includes {participation.ledAdjustment > 0 ? `+${participation.ledAdjustment}` : participation.ledAdjustment} manual count adjustment
-                    </span>
+                    <StatusPill tone="cobalt">
+                      Includes {participation.ledAdjustment > 0 ? `+${participation.ledAdjustment}` : participation.ledAdjustment} manual adjustment
+                    </StatusPill>
                   )}
                 </div>
                 {loading ? (
-                  <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>Loading projects...</div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Loading projects...</div>
                 ) : ledProjects.length === 0 && participation.manualLifetimeLedEntries.length === 0 ? (
-                  <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', padding: '0.75rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)' }}>
+                  <div className="studio-well" style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '0.95rem' }}>
                     No approved projects led yet this year.
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                     {participation.manualLifetimeLedEntries.map((entry) => (
-                      <div key={entry.id} style={{ padding: '0.75rem 1rem', border: '1px solid #BFDBFE', backgroundColor: '#EFF6FF' }}>
+                      <div key={entry.id} className="studio-card" style={{ padding: '0.8rem 1rem', borderColor: 'var(--accent-border)', backgroundColor: 'var(--accent-soft)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                          <div>
-                            <strong style={{ fontSize: '0.9rem', color: 'var(--color-navy)' }}>{entry.project_title}</strong>
-                            <span className="grade-badge" style={{ marginLeft: '0.5rem', backgroundColor: 'var(--color-oxford)', color: '#FFFFFF', fontSize: '0.65rem' }}>
-                              Manual Leadership Credit
-                            </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>{entry.project_title}</strong>
+                            <StatusPill tone="cobalt">Manual Leadership Credit</StatusPill>
                           </div>
                           {isLeadership && (
                             <button
                               type="button"
                               onClick={() => handleRemoveManualEntry(entry.id, entry.project_title)}
                               title="Remove manual entry"
-                              style={{ background: 'none', border: 'none', color: 'var(--color-terracotta)', cursor: 'pointer', padding: '0.2rem', display: 'inline-flex', alignItems: 'center' }}
+                              className="studio-btn-ghost"
+                              style={{ color: 'var(--sig-rose-text)', padding: '0.2rem' }}
                             >
                               <Trash2 size={14} />
                             </button>
                           )}
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                           Date: {entry.event_date || 'N/A'} {entry.location ? `• Location: ${entry.location}` : ''} {entry.role_description ? `• ${entry.role_description}` : ''}
                         </div>
                       </div>
                     ))}
-                    {ledProjects.map(p => (
-                      <div key={p.id} style={{ padding: '0.75rem 1rem', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong style={{ fontSize: '0.9rem', color: 'var(--color-navy)' }}>{p.project_title}</strong>
-                          <span className="grade-badge" style={{ backgroundColor: p.status === 'completed' ? '#F3E8FF' : 'var(--color-sage-bg)', color: p.status === 'completed' ? '#6B21A8' : 'var(--color-sage-text)', textTransform: 'capitalize' }}>
+                    {ledProjects.map((p) => (
+                      <div key={p.id} className="studio-well" style={{ padding: '0.8rem 1rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                          <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>{p.project_title}</strong>
+                          <StatusPill tone={p.status === 'completed' ? 'cobalt' : 'emerald'} style={{ textTransform: 'capitalize' }}>
                             {p.status.replace('_', ' ')}
-                          </span>
+                          </StatusPill>
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                           Date: {p.event_date} • Location: {p.location} • Volunteers: {p.volunteers_needed}
                         </div>
                       </div>
@@ -1634,23 +1586,22 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                 )}
               </section>
 
-              {/* Pending Proposals */}
               {pendingProposals.length > 0 && (
-                <section>
-                  <div className="drawer-section-title">
+                <section style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  <span className="studio-eyebrow" style={{ color: 'var(--text-primary)' }}>
                     Proposals Under Review or Pending ({pendingProposals.length})
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                    {pendingProposals.map(p => (
-                      <div key={p.id} style={{ padding: '0.75rem 1rem', border: '1px solid #FDE68A', backgroundColor: '#FFFBEB' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong style={{ fontSize: '0.9rem', color: 'var(--color-navy)' }}>{p.project_title}</strong>
-                          <span className="grade-badge" style={{ backgroundColor: '#FEF3C7', color: '#92400E', textTransform: 'capitalize' }}>
+                  </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                    {pendingProposals.map((p) => (
+                      <div key={p.id} className="studio-card" style={{ padding: '0.8rem 1rem', borderColor: 'var(--sig-amber-border)', backgroundColor: 'var(--sig-amber-bg)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                          <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>{p.project_title}</strong>
+                          <StatusPill tone="amber" style={{ textTransform: 'capitalize' }}>
                             {p.status === 'pending_supervisor' ? 'Pending Supervisor' : p.status === 'pending_leadership' ? 'Pending Leadership' : p.status.replace('_', ' ')}
-                          </span>
+                          </StatusPill>
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: '#78350F', marginTop: '0.2rem' }}>
-                          Proposed on: {p.created_at ? new Date(p.created_at).toLocaleDateString() : 'N/A'} • Note: Proposals under review do not count towards the semester quota until approved.
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                          Proposed on: {p.created_at ? new Date(p.created_at).toLocaleDateString() : 'N/A'} • Proposals under review do not count towards the semester quota until approved.
                         </div>
                       </div>
                     ))}
@@ -1659,44 +1610,43 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
               )}
 
               {/* Volunteer History */}
-              <section>
-                <div className="drawer-section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <span>Volunteer History ({lifetimeVolCount} Confirmed Volunteered)</span>
+              <section style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <span className="studio-eyebrow" style={{ color: 'var(--text-primary)' }}>
+                    Volunteer History ({lifetimeVolCount} Confirmed Volunteered)
+                  </span>
                   {participation.volAdjustment !== 0 && (
-                    <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--color-oxford)', backgroundColor: '#EFF6FF', padding: '0.1rem 0.45rem', border: '1px solid #BFDBFE' }}>
-                      Includes {participation.volAdjustment > 0 ? `+${participation.volAdjustment}` : participation.volAdjustment} manual count adjustment
-                    </span>
+                    <StatusPill tone="cobalt">
+                      Includes {participation.volAdjustment > 0 ? `+${participation.volAdjustment}` : participation.volAdjustment} manual adjustment
+                    </StatusPill>
                   )}
                 </div>
                 {volunteerHistory.length === 0 && participation.manualLifetimeVolEntries.length === 0 ? (
-                  <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', padding: '0.75rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)' }}>
+                  <div className="studio-well" style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '0.95rem' }}>
                     No volunteer activities recorded yet.
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {participation.manualLifetimeVolEntries.map((entry) => (
-                      <div key={entry.id} style={{ padding: '0.65rem 0.85rem', border: '1px solid #BFDBFE', backgroundColor: '#EFF6FF', fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                      <div key={entry.id} className="studio-card" style={{ padding: '0.75rem 0.95rem', borderColor: 'var(--accent-border)', backgroundColor: 'var(--accent-soft)', fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                         <div>
-                          <div style={{ fontWeight: 700, color: 'var(--color-navy)', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                             <span>{entry.project_title}</span>
-                            <span className="grade-badge" style={{ backgroundColor: 'var(--color-oxford)', color: '#FFFFFF', fontSize: '0.64rem' }}>
-                              Manual Leadership Credit
-                            </span>
+                            <StatusPill tone="cobalt">Manual Leadership Credit</StatusPill>
                           </div>
-                          <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', marginTop: '0.15rem' }}>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
                             {entry.role_description || 'Confirmed Volunteer'} • Date: {entry.event_date || (entry.created_at ? new Date(entry.created_at).toLocaleDateString() : 'N/A')}
                           </div>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span className="status-pill eligible" style={{ fontSize: '0.72rem' }}>
-                            Confirmed Volunteered
-                          </span>
+                          <StatusPill tone="emerald">Confirmed Volunteered</StatusPill>
                           {isLeadership && (
                             <button
                               type="button"
                               onClick={() => handleRemoveManualEntry(entry.id, entry.project_title)}
                               title="Remove manual entry"
-                              style={{ background: 'none', border: 'none', color: 'var(--color-terracotta)', cursor: 'pointer', padding: '0.2rem', display: 'inline-flex', alignItems: 'center' }}
+                              className="studio-btn-ghost"
+                              style={{ color: 'var(--sig-rose-text)', padding: '0.2rem' }}
                             >
                               <Trash2 size={14} />
                             </button>
@@ -1707,31 +1657,23 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
                     {volunteerHistory.map((v) => {
                       const projTitle = projectTitleMap.get(v.project_id);
                       return (
-                        <div key={v.id} style={{ padding: '0.65rem 0.85rem', border: '1px solid var(--color-border)', fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div key={v.id} className="studio-well" style={{ padding: '0.75rem 0.95rem', fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                           <div>
-                            <div style={{ fontWeight: 600, color: 'var(--color-navy)' }}>
+                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                               {projTitle ? `${projTitle} — ` : ''}{v.role_description || 'Chapter Volunteer'}
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                               Applied: {v.created_at ? new Date(v.created_at).toLocaleDateString() : 'N/A'}
                             </div>
                           </div>
                           {v.attended || v.status === 'confirmed' ? (
-                            <span className="status-pill eligible" style={{ fontSize: '0.72rem' }}>
-                              Confirmed Volunteered
-                            </span>
+                            <StatusPill tone="emerald">Confirmed Volunteered</StatusPill>
                           ) : v.status === 'accepted' ? (
-                            <span className="status-pill" style={{ backgroundColor: '#EFF6FF', color: 'var(--color-navy)', fontSize: '0.72rem', border: '1px solid #BFDBFE' }}>
-                              Accepted (Project in Progress)
-                            </span>
+                            <StatusPill tone="cobalt">Accepted (In Progress)</StatusPill>
                           ) : v.status === 'declined' ? (
-                            <span className="status-pill" style={{ backgroundColor: '#F1F5F9', color: 'var(--color-text-muted)', fontSize: '0.72rem' }}>
-                              Declined
-                            </span>
+                            <StatusPill tone="neutral">Declined</StatusPill>
                           ) : (
-                            <span className="status-pill" style={{ backgroundColor: '#FEF3C7', color: '#92400E', fontSize: '0.72rem' }}>
-                              Pending Review
-                            </span>
+                            <StatusPill tone="amber">Pending Review</StatusPill>
                           )}
                         </div>
                       );
@@ -1744,39 +1686,56 @@ export const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({ member
 
           {/* TAB 4: ATTENDANCE */}
           {activeTab === 'attendance' && (
-            <section>
-              <div className="drawer-section-title">
-                Meeting Attendance Record ({attendedCount} Present, {tardyCount} Tardy / {attendanceRecords.length} Total)
+            <section style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div className="studio-eyebrow" style={{ color: 'var(--text-primary)' }}>
+                Meeting Attendance Record ({attendedCount} Present, {tardyCount} Tardy, {excusedCount} Excused / {attendanceRecords.length} Total)
               </div>
-              <div style={{ padding: '1rem', backgroundColor: '#F8FAFC', border: '1px solid var(--color-border)', fontSize: '0.82rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div className="studio-well" style={{ padding: '1.1rem 1.25rem', fontSize: '0.84rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span><strong>Present:</strong></span>
-                  <span style={{ fontWeight: 600, color: 'var(--color-sage-text)' }}>{attendedCount} meetings</span>
+                  <span className="font-mono tabular-nums" style={{ fontWeight: 600, color: 'var(--sig-emerald-text)' }}>{attendedCount} meetings</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span><strong>Tardies:</strong></span>
-                  <span style={{ fontWeight: 600, color: tardyCount >= tardiesPerAbsence ? '#92400E' : 'inherit' }}>
+                  <span className="font-mono tabular-nums" style={{ fontWeight: 600, color: tardyCount >= tardiesPerAbsence ? 'var(--sig-amber-text)' : 'var(--text-primary)' }}>
                     {tardyCount} meetings ({tardiesPerAbsence} tardies = 1 unexcused absence)
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span><strong>Excused Absences:</strong></span>
+                  <span className="font-mono tabular-nums" style={{ fontWeight: 600, color: excusedCount > 0 ? 'var(--accent-text)' : 'var(--text-primary)' }}>
+                    {excusedCount} {excusedCount === 1 ? 'meeting' : 'meetings'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span><strong>Unexcused Absences:</strong></span>
-                  <span style={{ fontWeight: 600, color: absenceCount > 0 ? 'var(--color-terracotta)' : 'inherit' }}>
+                  <span className="font-mono tabular-nums" style={{ fontWeight: 600, color: absenceCount > 0 ? 'var(--sig-rose-text)' : 'var(--text-primary)' }}>
                     {absenceCount} meetings
                   </span>
                 </div>
-                <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '0.5rem', display: 'flex', justifyContent: 'space-between', color: effectiveAbsences >= absencesForProbation ? 'var(--color-terracotta)' : 'inherit' }}>
+                <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.65rem', display: 'flex', justifyContent: 'space-between', color: effectiveAbsences >= absencesForProbation ? 'var(--sig-rose-text)' : 'var(--text-primary)' }}>
                   <strong>Effective Absences:</strong>
-                  <strong>{effectiveAbsences} / {absencesForProbation} Max {effectiveAbsences >= absencesForProbation ? '(Probation Triggered)' : `(${metrics.absencesLeftBeforeProbation} remaining)`}</strong>
+                  <strong className="font-mono tabular-nums">
+                    {effectiveAbsences} / {absencesForProbation} Max {effectiveAbsences >= absencesForProbation ? '(Probation Triggered)' : `(${metrics.absencesLeftBeforeProbation} remaining)`}
+                  </strong>
                 </div>
               </div>
             </section>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="drawer-footer">
-          <button className="btn-secondary" onClick={onClose}>
+        {/* Sticky Sheet Footer */}
+        <div
+          style={{
+            padding: '0.95rem 1.5rem',
+            borderTop: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--bg-elevated)',
+            display: 'flex',
+            justifyContent: 'flex-end',
+            flexShrink: 0,
+          }}
+        >
+          <button type="button" className="studio-btn-secondary" onClick={onClose}>
             Close Profile
           </button>
         </div>

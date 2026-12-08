@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from './lib/supabase';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ConfirmProvider } from './context/ConfirmContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { AuthModal } from './components/auth/AuthModal';
 import { ChangePasswordModal } from './components/auth/ChangePasswordModal';
 import type { UserRole } from './types/nhs';
@@ -19,8 +20,12 @@ import { AnnualProjectsManager } from './components/leadership/AnnualProjectsMan
 import { RulesManagementDesk } from './components/leadership/RulesManagementDesk';
 import { PublicHomepage } from './components/public/PublicHomepage';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import { TermsAndPrivacyView } from './components/legal/TermsAndPrivacyView';
+import { TermsOfUsePage } from './components/legal/TermsOfUsePage';
+import { PrivacyPolicyPage } from './components/legal/PrivacyPolicyPage';
 import { NotificationBell } from './components/common/NotificationBell';
+import { ThemeToggle } from './components/common/ThemeToggle';
+import { CommandPalette } from './components/common/CommandPalette';
+import { SegmentedControl, StatusPill, StudioHeader } from './components/ui/StudioPrimitives';
 import {
   LayoutDashboard,
   FileText,
@@ -29,17 +34,21 @@ import {
   ClipboardCheck,
   CalendarCheck,
   Users,
-  Calendar,
   ShieldCheck,
   LogIn,
   LogOut,
-  AlertTriangle,
   ShieldAlert,
   Key,
   Coins,
-  Star,
-  Award,
+  Sliders,
+  Search,
+  ChevronDown,
   Scale,
+  ArrowLeft,
+  Calendar,
+  Star,
+  Menu,
+  X,
 } from 'lucide-react';
 import './index.css';
 
@@ -57,7 +66,8 @@ type ActiveTab =
   | 'semesters'
   | 'allowlist'
   | 'roster'
-  | 'legal';
+  | 'terms'
+  | 'privacy';
 
 const TAB_ROUTES: Record<ActiveTab, string> = {
   home: '/',
@@ -73,7 +83,8 @@ const TAB_ROUTES: Record<ActiveTab, string> = {
   semesters: '/semesters',
   roster: '/members',
   allowlist: '/access_control',
-  legal: '/terms',
+  terms: '/terms',
+  privacy: '/privacy',
 };
 
 const PATH_TO_TAB: Record<string, ActiveTab> = {
@@ -82,7 +93,7 @@ const PATH_TO_TAB: Record<string, ActiveTab> = {
   '/dashboard': 'dashboard',
   '/project_hub': 'projects',
   '/projects': 'projects',
-  '/annual_projects': 'projects', // All member attempts redirect directly to Project Hub
+  '/annual_projects': 'projects',
   '/yearly_projects': 'projects',
   '/annual_projects_desk': 'annual_projects_desk',
   '/screener': 'screener',
@@ -101,11 +112,11 @@ const PATH_TO_TAB: Record<string, ActiveTab> = {
   '/roster': 'roster',
   '/access_control': 'allowlist',
   '/allowlist': 'allowlist',
-  '/terms': 'legal',
-  '/privacy': 'legal',
-  '/terms_of_use': 'legal',
-  '/privacy_policy': 'legal',
-  '/legal': 'legal',
+  '/terms': 'terms',
+  '/privacy': 'privacy',
+  '/terms_of_use': 'terms',
+  '/privacy_policy': 'privacy',
+  '/legal': 'terms',
 };
 
 function getTabFromPath(path: string): ActiveTab {
@@ -113,29 +124,53 @@ function getTabFromPath(path: string): ActiveTab {
   return PATH_TO_TAB[normalized] || 'home';
 }
 
+const PEOPLE_TABS: ActiveTab[] = ['roster', 'allowlist'];
+const CONTROL_TABS: ActiveTab[] = ['semesters', 'rules_management', 'annual_projects_desk'];
+const GOVERNANCE_TABS: ActiveTab[] = [
+  'review',
+  'roster',
+  'allowlist',
+  'attendance',
+  'treasury',
+  'semesters',
+  'rules_management',
+  'annual_projects_desk',
+];
+
 function PortalContent() {
   const { user, profile, role, isLeadership, isSupervisor, isAdministrator, isRestricted, isGraduated, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => getTabFromPath(window.location.pathname));
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isCommandOpen, setIsCommandOpen] = useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [pendingScreenerFile, setPendingScreenerFile] = useState<File | null>(null);
+
+  const [isSemester2, setIsSemester2] = useState(false);
+  const [semesterMeta, setSemesterMeta] = useState<{ name: string; progressPct: number }>({
+    name: 'Active Term',
+    progressPct: 0,
+  });
+  const [pendingReviewsCount, setPendingReviewsCount] = useState<number>(0);
+
+  const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const navigateTo = (tab: ActiveTab) => {
-    setIsMobileSidebarOpen(false);
-    // If account is administrator, strictly lock down to review only (and legal terms if clicked)
-    if (isAdministrator && tab !== 'review' && tab !== 'legal') {
+    setIsAccountMenuOpen(false);
+    setIsMobileMenuOpen(false);
+    if (isAdministrator && tab !== 'review' && tab !== 'terms' && tab !== 'privacy') {
       setActiveTab('review');
-      const path = TAB_ROUTES['review'] || '/review_desk';
+      const path = TAB_ROUTES.review;
       if (window.location.pathname !== path) {
         window.history.pushState({ tab: 'review' }, '', path);
       }
       return;
     }
 
-    // If account is restricted, lock down navigation to dashboard only (and legal terms if clicked)
-    if (isRestricted && tab !== 'dashboard' && tab !== 'legal') {
+    if (isRestricted && tab !== 'dashboard' && tab !== 'terms' && tab !== 'privacy') {
       setActiveTab('dashboard');
-      const path = TAB_ROUTES['dashboard'] || '/dashboard';
+      const path = TAB_ROUTES.dashboard;
       if (window.location.pathname !== path) {
         window.history.pushState({ tab: 'dashboard' }, '', path);
       }
@@ -147,6 +182,7 @@ function PortalContent() {
     if (window.location.pathname !== path) {
       window.history.pushState({ tab }, '', path);
     }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleAuthSuccess = (resolvedRole?: UserRole) => {
@@ -159,7 +195,6 @@ function PortalContent() {
     }
   };
 
-  // Automatically direct newly authenticated users to the member dashboard (or review desk for supervisor / administrator)
   const prevUserRef = useRef(user);
   useEffect(() => {
     if (!prevUserRef.current && user) {
@@ -173,30 +208,27 @@ function PortalContent() {
     prevUserRef.current = user;
   }, [user, role, isAdministrator, isSupervisor]);
 
-  // Strict route containment for Administrator role (Final Reviews & Legal only)
   useEffect(() => {
     if (user && isAdministrator) {
-      const allowedAdminTabs: ActiveTab[] = ['review', 'legal'];
+      const allowedAdminTabs: ActiveTab[] = ['review', 'terms', 'privacy'];
       if (!allowedAdminTabs.includes(activeTab)) {
         navigateTo('review');
       }
     }
   }, [user, isAdministrator, activeTab]);
 
-  // Strict route containment for Supervisor role
   useEffect(() => {
     if (user && isSupervisor) {
-      const allowedSupervisorTabs: ActiveTab[] = ['screener', 'review', 'roster', 'legal'];
+      const allowedSupervisorTabs: ActiveTab[] = ['screener', 'review', 'roster', 'terms', 'privacy'];
       if (!allowedSupervisorTabs.includes(activeTab)) {
         navigateTo('review');
       }
     }
   }, [user, isSupervisor, activeTab]);
 
-  // Strict route containment for Restricted accounts: Dashboard only
   useEffect(() => {
     if (user && isRestricted) {
-      if (activeTab !== 'dashboard' && activeTab !== 'legal') {
+      if (activeTab !== 'dashboard' && activeTab !== 'terms' && activeTab !== 'privacy') {
         navigateTo('dashboard');
       }
     }
@@ -204,636 +236,863 @@ function PortalContent() {
 
   useEffect(() => {
     const handlePopState = () => {
-      const tab = getTabFromPath(window.location.pathname);
-      setActiveTab(tab);
+      setActiveTab(getTabFromPath(window.location.pathname));
     };
-
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const [isSemester2, setIsSemester2] = useState(false);
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, []);
 
   useEffect(() => {
-    const fetchActiveSemester = async () => {
+    if (!isAccountMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setIsAccountMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleClickOutside);
+    return () => window.removeEventListener('mousedown', handleClickOutside);
+  }, [isAccountMenuOpen]);
+
+  useEffect(() => {
+    const fetchActiveSemesterAndReviews = async () => {
       try {
         const { data } = await supabase
           .from('semesters')
-          .select('name, semester_number, is_active')
+          .select('name, semester_number, is_active, start_date, end_date')
           .eq('is_active', true)
           .maybeSingle();
         if (data) {
-          setIsSemester2(data.semester_number === 2 || (data.name && data.name.toLowerCase().includes('semester 2')));
+          setIsSemester2(
+            data.semester_number === 2 || (Boolean(data.name) && data.name.toLowerCase().includes('semester 2'))
+          );
+          let progressPct = 0;
+          if (data.start_date && data.end_date) {
+            const start = new Date(data.start_date).getTime();
+            const end = new Date(data.end_date).getTime();
+            const now = Date.now();
+            if (end > start) {
+              progressPct = Math.min(100, Math.max(0, Math.round(((now - start) / (end - start)) * 100)));
+            }
+          }
+          setSemesterMeta({
+            name: data.name || 'Active Term',
+            progressPct,
+          });
+        }
+
+        if (user && (isLeadership || isSupervisor || isAdministrator)) {
+          const { count } = await supabase
+            .from('project_proposals')
+            .select('id', { count: 'exact', head: true })
+            .in('status', ['pending_leadership', 'pending_supervisor', 'pending_administrator']);
+          setPendingReviewsCount(count || 0);
         }
       } catch (err) {
-        console.error('Failed to load active academic year:', err);
+        console.error('Failed to load workspace metadata:', err);
       }
     };
-    fetchActiveSemester();
-  }, [activeTab]);
+    fetchActiveSemesterAndReviews();
+  }, [activeTab, user, isLeadership, isSupervisor, isAdministrator]);
 
-  // Standalone Public Screener Page (No login required, no dashboard sidebar)
-  if (activeTab === 'screener') {
+  const commandPalette = (
+    <CommandPalette
+      isOpen={isCommandOpen}
+      onClose={() => setIsCommandOpen(false)}
+      onNavigate={(t) => navigateTo(t as ActiveTab)}
+      onOpenChangeCode={() => setIsChangePasswordOpen(true)}
+      onSignOut={signOut}
+      isLeadership={isLeadership}
+      isSupervisor={isSupervisor}
+      isAdministrator={isAdministrator}
+      isRestricted={isRestricted}
+      isSemester2={isSemester2}
+      authenticated={Boolean(user)}
+    />
+  );
+
+  // Standalone Screener Route when Unauthenticated
+  if (!user && activeTab === 'screener') {
     return (
-      <div className="min-h-screen w-full bg-surface text-on-surface antialiased font-body-md">
-        {/* Stitch Shared Editorial Header */}
-        <header className="bg-surface border-b border-surface-container-highest sticky top-0 z-50">
-          <div className="flex justify-between items-center w-full px-6 md:px-14 py-4 max-w-7xl mx-auto">
+      <div style={{ minHeight: '100vh', width: '100%' }}>
+        <div className="studio-horizon-wrap">
+          <header className="studio-horizon">
             <button
               type="button"
               onClick={() => navigateTo('home')}
-              className="flex items-center space-x-3.5 text-left group cursor-pointer"
+              className="studio-btn-ghost"
+              style={{ padding: '0.35rem 0.65rem', gap: '0.6rem', color: 'var(--text-primary)' }}
             >
-              <img
-                src="/cas-logo.png"
-                alt="Casablanca American School"
-                className="w-8 h-8 object-contain"
-              />
-              <div className="flex flex-col">
-                <span className="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">
-                  Casablanca American School
-                </span>
-                <span className="font-display text-headline-sm text-primary tracking-tight font-normal">
-                  CAS NHS
-                </span>
-              </div>
+              <ArrowLeft size={15} />
+              <span className="font-display sm:hidden" style={{ fontWeight: 700, fontSize: '0.94rem', whiteSpace: 'nowrap' }}>
+                CAS NHS
+              </span>
+              <span className="font-display hidden sm:inline" style={{ fontWeight: 700, fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
+                CAS National Honor Society
+              </span>
             </button>
 
-            <div className="flex items-center space-x-4">
-              {user ? (
-                <button
-                  type="button"
-                  className="bg-primary-container text-on-primary font-label-md text-label-md uppercase tracking-wider px-5 py-2.5 hover:bg-secondary transition-colors duration-150 cursor-pointer"
-                  onClick={() => navigateTo((isAdministrator || isSupervisor) ? 'review' : 'dashboard')}
-                >
-                  {(isAdministrator || isSupervisor) ? 'Review Desk' : 'Member Portal'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="bg-primary-container text-on-primary font-label-md text-label-md uppercase tracking-wider px-5 py-2.5 hover:bg-secondary transition-colors duration-150 cursor-pointer"
-                  onClick={() => setIsAuthModalOpen(true)}
-                >
-                  Sign In
-                </button>
-              )}
-
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+              <ThemeToggle />
               <button
                 type="button"
-                className="border border-on-surface text-on-surface font-label-md text-label-md uppercase tracking-wider px-4 py-2.5 hover:bg-surface-container transition-colors duration-150 cursor-pointer"
-                onClick={() => navigateTo((isAdministrator || isSupervisor) ? 'review' : 'home')}
+                onClick={() => setIsAuthModalOpen(true)}
+                className="studio-btn-primary"
+                style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
               >
-                {(isAdministrator || isSupervisor) ? 'Back to Portal' : 'Back to Homepage'}
+                <LogIn size={14} /> <span className="sm:hidden">Sign In</span><span className="hidden sm:inline">Member Sign In</span>
               </button>
             </div>
-          </div>
-        </header>
-
-        {/* Screener View */}
-        <main className="max-w-7xl mx-auto px-6 md:px-14 py-10">
-          <ScreenerView />
-        </main>
-
-        <AuthModal
-          isOpen={isAuthModalOpen}
-          onClose={() => setIsAuthModalOpen(false)}
-          onSuccess={handleAuthSuccess}
-        />
-      </div>
-    );
-  }
-
-  // Public Legal Terms & Privacy View (accessible to unauthenticated visitors):
-  if (!user && activeTab === 'legal') {
-    return (
-      <div style={{ minHeight: '100vh', width: '100%', backgroundColor: 'var(--color-surface)' }}>
-        <header style={{ backgroundColor: 'var(--color-navy)', padding: '1rem 1.5rem', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-          <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer' }} onClick={() => navigateTo('home')}>
-              <img src="/cas-logo.png" alt="CAS" style={{ width: '32px', height: '32px', objectFit: 'contain' }} />
-              <div>
-                <div style={{ color: '#FFFFFF', fontWeight: 700, fontSize: '0.95rem', fontFamily: 'var(--font-serif)' }}>Casablanca American School</div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--color-gold)' }}>National Honor Society Chapter Portal</div>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ fontSize: '0.82rem', padding: '0.45rem 0.9rem' }}
-              onClick={() => navigateTo('home')}
-            >
-              Back to Homepage
-            </button>
-          </div>
-        </header>
-
-        <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '1rem' }}>
-          <TermsAndPrivacyView
-            initialTab={window.location.pathname.includes('privacy') ? 'privacy' : 'terms'}
-            onBack={() => navigateTo('home')}
-          />
-        </main>
-      </div>
-    );
-  }
-
-  // Unauthenticated visitors trying to access other internal portal tabs are prompted to log in:
-  if (!user && activeTab !== 'home') {
-    return (
-      <div style={{ minHeight: '100vh', width: '100%' }}>
-        <PublicHomepage
-          onNavigate={(t) => {
-            if (t === 'screener') {
-              navigateTo('screener');
-            } else {
-              setIsAuthModalOpen(true);
-            }
-          }}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
-          user={null}
-        />
-        <AuthModal
-          isOpen={isAuthModalOpen}
-          onClose={() => setIsAuthModalOpen(false)}
-          onSuccess={handleAuthSuccess}
-        />
-      </div>
-    );
-  }
-
-  // Public Homepage for visitors and authenticated members on home tab:
-  if (activeTab === 'home') {
-    return (
-      <div style={{ minHeight: '100vh', width: '100%' }}>
-        <PublicHomepage
-          onNavigate={(t) => navigateTo(t as ActiveTab)}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
-          user={user}
-        />
-        <AuthModal
-          isOpen={isAuthModalOpen}
-          onClose={() => setIsAuthModalOpen(false)}
-          onSuccess={handleAuthSuccess}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="stitch-layout">
-      {/* Mobile Sidebar Backdrop */}
-      <div
-        className={`stitch-sidebar-backdrop ${isMobileSidebarOpen ? 'open' : ''}`}
-        onClick={() => setIsMobileSidebarOpen(false)}
-      />
-
-      {/* Stitch Fixed Left Editorial Navigation Rail (256px) */}
-      <aside className={`stitch-sidebar ${isMobileSidebarOpen ? 'open' : ''}`}>
-        
-        {/* Editorial Seal & Mark */}
-        <div
-          className="stitch-sidebar-header cursor-pointer"
-          onClick={() => navigateTo((isAdministrator || isSupervisor) ? 'review' : 'dashboard')}
-          title="Return to Portal"
-        >
-          <div className="font-headline-sm text-headline-sm text-primary font-normal leading-tight">
-            Casablanca American School
-          </div>
-          <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-            National Honor Society
-          </p>
+          </header>
         </div>
 
-        {/* Navigation Items */}
-        <nav className="stitch-sidebar-nav" aria-label="Portal Sections">
-          
-          {isAdministrator ? (
-            <>
-              <div className="stitch-nav-section-label">Administration Desk</div>
+        <main className="studio-workspace">
+          <ErrorBoundary onReset={() => navigateTo('home')}>
+            <ScreenerView
+              initialFile={pendingScreenerFile}
+              onInitialFileConsumed={() => setPendingScreenerFile(null)}
+            />
+          </ErrorBoundary>
+        </main>
 
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => setIsAuthModalOpen(false)}
+          onSuccess={handleAuthSuccess}
+          onNavigate={(t) => {
+            setIsAuthModalOpen(false);
+            navigateTo(t);
+          }}
+        />
+        {commandPalette}
+      </div>
+    );
+  }
+
+  // Standalone Legal Routes when Unauthenticated
+  if (!user && (activeTab === 'terms' || activeTab === 'privacy')) {
+    return (
+      <div style={{ minHeight: '100vh', width: '100%' }}>
+        <div className="studio-horizon-wrap">
+          <header className="studio-horizon">
+            <button
+              type="button"
+              onClick={() => navigateTo('home')}
+              className="studio-btn-ghost"
+              style={{ padding: '0.35rem 0.65rem', gap: '0.6rem', color: 'var(--text-primary)' }}
+            >
+              <ArrowLeft size={15} />
+              <span className="font-display sm:hidden" style={{ fontWeight: 700, fontSize: '0.94rem', whiteSpace: 'nowrap' }}>
+                CAS NHS
+              </span>
+              <span className="font-display hidden sm:inline" style={{ fontWeight: 700, fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
+                CAS National Honor Society
+              </span>
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+              <ThemeToggle />
               <button
                 type="button"
-                className={`stitch-nav-item ${activeTab === 'review' ? 'active' : ''}`}
-                onClick={() => navigateTo('review')}
+                onClick={() => setIsAuthModalOpen(true)}
+                className="studio-btn-primary"
+                style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
               >
-                <span className="flex items-center gap-2.5">
-                  <ClipboardCheck size={15} />
-                  <span>Final Project Reviews</span>
-                </span>
+                <LogIn size={14} /> <span className="sm:hidden">Sign In</span><span className="hidden sm:inline">Member Sign In</span>
               </button>
-            </>
-          ) : isSupervisor ? (
-            <>
-              <div className="stitch-nav-section-label">Faculty Desk</div>
+            </div>
+          </header>
+        </div>
 
-              <button
-                type="button"
-                className="stitch-nav-item"
-                onClick={() => navigateTo('screener')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <CheckCircle2 size={15} />
-                  <span>Academic Eligibility</span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`stitch-nav-item ${activeTab === 'review' ? 'active' : ''}`}
-                onClick={() => navigateTo('review')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <ClipboardCheck size={15} />
-                  <span>Project Reviews</span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`stitch-nav-item ${activeTab === 'roster' ? 'active' : ''}`}
-                onClick={() => navigateTo('roster')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Users size={15} />
-                  <span>Chapter Members</span>
-                </span>
-              </button>
-            </>
-          ) : isRestricted ? (
-            <>
-              <div className="stitch-nav-section-label">Account Restricted</div>
-
-              <button
-                type="button"
-                className={`stitch-nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
-                onClick={() => navigateTo('dashboard')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <LayoutDashboard size={15} />
-                  <span>Member Dashboard</span>
-                </span>
-              </button>
-            </>
+        <main className="studio-workspace">
+          {activeTab === 'terms' ? (
+            <TermsOfUsePage onBack={() => navigateTo('home')} onNavigate={(t) => navigateTo(t)} />
           ) : (
-            <>
-              <div className="stitch-nav-section-label">Member Portal</div>
+            <PrivacyPolicyPage onBack={() => navigateTo('home')} onNavigate={(t) => navigateTo(t)} />
+          )}
+        </main>
 
-              <button
-                type="button"
-                className={`stitch-nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
-                onClick={() => navigateTo('dashboard')}
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => setIsAuthModalOpen(false)}
+          onSuccess={handleAuthSuccess}
+          onNavigate={(t) => {
+            setIsAuthModalOpen(false);
+            navigateTo(t);
+          }}
+        />
+        {commandPalette}
+      </div>
+    );
+  }
+
+  // Public Homepage Showcase (default unauthenticated view or explicit 'home')
+  if (!user || activeTab === 'home') {
+    return (
+      <div style={{ minHeight: '100vh', width: '100%' }}>
+        <PublicHomepage
+          user={user}
+          onNavigate={(tab) => navigateTo(tab as ActiveTab)}
+          onOpenAuth={() => setIsAuthModalOpen(true)}
+          onDropScreenerFile={(file: File) => {
+            setPendingScreenerFile(file);
+            navigateTo('screener');
+          }}
+        />
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => setIsAuthModalOpen(false)}
+          onSuccess={handleAuthSuccess}
+          onNavigate={(t) => {
+            setIsAuthModalOpen(false);
+            navigateTo(t);
+          }}
+        />
+        {commandPalette}
+      </div>
+    );
+  }
+
+  // Authenticated Horizon Portal
+  const isInGovernance = isLeadership && GOVERNANCE_TABS.includes(activeTab);
+  const displayName = profile?.full_name || user?.email?.split('@')[0] || 'Member';
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p: string) => p[0].toUpperCase())
+    .join('') || 'N';
+
+  const roleBadgeLabel = isAdministrator
+    ? 'Administrator'
+    : isSupervisor
+    ? 'Supervisor'
+    : isLeadership
+    ? 'Leadership'
+    : isGraduated
+    ? 'Graduate'
+    : 'Member';
+
+  const navItems: { id: ActiveTab; label: string; icon: React.ReactNode; badge?: number; activeMatch?: (t: ActiveTab) => boolean }[] = isAdministrator
+    ? [{ id: 'review', label: 'Final Reviews', icon: <ClipboardCheck size={15} />, badge: pendingReviewsCount || undefined }]
+    : isSupervisor
+    ? [
+        { id: 'review', label: 'Project Reviews', icon: <ClipboardCheck size={15} />, badge: pendingReviewsCount || undefined },
+        { id: 'roster', label: 'Chapter Members', icon: <Users size={15} /> },
+        { id: 'screener', label: 'Academic Eligibility', icon: <CheckCircle2 size={15} /> },
+      ]
+    : isRestricted
+    ? [{ id: 'dashboard', label: 'Member Dashboard', icon: <LayoutDashboard size={15} /> }]
+    : isInGovernance
+    ? [
+        { id: 'review', label: 'Reviews', icon: <ClipboardCheck size={15} />, badge: pendingReviewsCount || undefined },
+        { id: 'roster', label: 'Members', icon: <Users size={15} />, activeMatch: (t) => PEOPLE_TABS.includes(t) },
+        { id: 'attendance', label: 'Attendance', icon: <CalendarCheck size={15} /> },
+        { id: 'treasury', label: 'Treasury', icon: <Coins size={15} /> },
+        { id: 'semesters', label: 'Settings', icon: <Sliders size={15} />, activeMatch: (t) => CONTROL_TABS.includes(t) },
+      ]
+    : [
+        { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={15} /> },
+        { id: 'projects', label: 'Projects', icon: <FileText size={15} /> },
+        { id: 'screener', label: 'Eligibility', icon: <CheckCircle2 size={15} /> },
+        { id: 'rules', label: 'Chapter Rules', icon: <BookOpen size={15} /> },
+      ];
+
+  const mobileDockItems = navItems.slice(0, 5);
+
+  const renderPeopleStudio = () => {
+    const currentPeopleTab: 'roster' | 'allowlist' = activeTab === 'allowlist' ? 'allowlist' : 'roster';
+    return (
+      <div className="studio-enter">
+        <StudioHeader
+          eyebrow="Council Governance"
+          title="Chapter Members & Access Control"
+          subtitle="Review active member standings, attendance records, access passcodes, and officer roles."
+          actions={
+            <SegmentedControl
+              value={currentPeopleTab}
+              onChange={(val) => navigateTo(val)}
+              options={[
+                { value: 'roster', label: 'Chapter Members', icon: <Users size={14} /> },
+                { value: 'allowlist', label: 'Access Control', icon: <ShieldCheck size={14} /> },
+              ]}
+            />
+          }
+        />
+        {currentPeopleTab === 'roster' ? <MemberRosterManager /> : <AllowlistManager />}
+      </div>
+    );
+  };
+
+  const renderControlStudio = () => {
+    const currentControlTab: 'semesters' | 'rules_management' | 'annual_projects_desk' =
+      activeTab === 'rules_management'
+        ? 'rules_management'
+        : activeTab === 'annual_projects_desk'
+        ? 'annual_projects_desk'
+        : 'semesters';
+
+    return (
+      <div className="studio-enter">
+        <StudioHeader
+          eyebrow="Council Governance"
+          title="Chapter Settings & Policies"
+          subtitle="Manage active semesters, term rollovers, chapter participation quotas, rules, and annual projects."
+          actions={
+            <SegmentedControl
+              value={currentControlTab}
+              onChange={(val) => navigateTo(val)}
+              options={[
+                { value: 'semesters', label: 'Semester Manager', icon: <Calendar size={14} /> },
+                { value: 'rules_management', label: 'Rules & Policies', icon: <Scale size={14} /> },
+                { value: 'annual_projects_desk', label: 'Annual Projects', icon: <Star size={14} /> },
+              ]}
+            />
+          }
+        />
+        {currentControlTab === 'semesters' && <SemesterSettings />}
+        {currentControlTab === 'rules_management' && <RulesManagementDesk />}
+        {currentControlTab === 'annual_projects_desk' && <AnnualProjectsManager />}
+      </div>
+    );
+  };
+
+  return (
+    <div style={{ minHeight: '100vh', width: '100%' }}>
+      {/* Floating Frosted Top Horizon Bar */}
+      <div className="studio-horizon-wrap">
+        <header className="studio-horizon">
+          {/* Left: Brand Lockup & Space Switcher */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+            <button
+              type="button"
+              onClick={() => navigateTo(isAdministrator || isSupervisor ? 'review' : 'dashboard')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.55rem',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                padding: '0.25rem',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <div
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: '9px',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '3px',
+                  flexShrink: 0,
+                }}
               >
-                <span className="flex items-center gap-2.5">
-                  <LayoutDashboard size={15} />
-                  <span>Member Dashboard</span>
-                </span>
-              </button>
+                <img
+                  src="/cas-logo.png"
+                  alt="Casablanca American School"
+                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                />
+              </div>
+              <span className="font-display hidden sm:inline" style={{ fontWeight: 700, fontSize: '0.94rem' }}>
+                CAS NHS
+              </span>
+            </button>
 
-              <button
-                type="button"
-                className={`stitch-nav-item ${activeTab === 'projects' ? 'active' : ''}`}
-                onClick={() => navigateTo('projects')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <FileText size={15} />
-                  <span>Opportunities &amp; Projects</span>
-                </span>
-              </button>
+            {isLeadership && !isRestricted && (
+              <div className="studio-segmented hidden md:inline-flex" style={{ padding: '0.18rem' }}>
+                <button
+                  type="button"
+                  onClick={() => navigateTo(GOVERNANCE_TABS.includes(activeTab) ? 'dashboard' : activeTab)}
+                  className={`studio-segmented-btn ${!isInGovernance ? 'active' : ''}`}
+                  style={{ fontSize: '0.75rem', padding: '0.3rem 0.68rem' }}
+                >
+                  Member
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTo(isInGovernance ? activeTab : 'review')}
+                  className={`studio-segmented-btn ${isInGovernance ? 'active' : ''}`}
+                  style={{ fontSize: '0.75rem', padding: '0.3rem 0.68rem' }}
+                >
+                  Governance
+                </button>
+              </div>
+            )}
 
-              <button
-                type="button"
-                className="stitch-nav-item"
-                onClick={() => navigateTo('screener')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <CheckCircle2 size={15} />
-                  <span>{isLeadership ? 'Academic Eligibility' : 'Eligibility Screener'}</span>
-                </span>
-              </button>
+            {(isSupervisor || isAdministrator) && (
+              <StatusPill tone="cobalt" dot style={{ fontSize: '0.7rem' }}>
+                {roleBadgeLabel}
+              </StatusPill>
+            )}
+          </div>
 
-              <button
-                type="button"
-                className={`stitch-nav-item ${activeTab === 'rules' ? 'active' : ''}`}
-                onClick={() => navigateTo('rules')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <BookOpen size={15} />
-                  <span>Chapter Rules</span>
-                </span>
-              </button>
-
-              {/* Governance & Councils (Leadership Only) */}
-              {isLeadership && (
-                <>
-                  <div className="stitch-nav-section-label" style={{ marginTop: '0.75rem' }}>Council Governance</div>
-
-                  <button
-                    type="button"
-                    className={`stitch-nav-item ${activeTab === 'review' ? 'active' : ''}`}
-                    onClick={() => navigateTo('review')}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <ClipboardCheck size={15} />
-                      <span>Project Reviews</span>
+          {/* Center: Segmented Navigation */}
+          <nav className="studio-horizon-nav-desktop studio-segmented" aria-label="Workspace Navigation">
+            {navItems.map((item) => {
+              const isActive = item.activeMatch ? item.activeMatch(activeTab) : activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigateTo(item.id)}
+                  className={`studio-segmented-btn ${isActive ? 'active' : ''}`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {typeof item.badge === 'number' && item.badge > 0 && (
+                    <span
+                      className="font-mono tabular-nums"
+                      style={{
+                        fontSize: '0.66rem',
+                        padding: '0.06rem 0.42rem',
+                        borderRadius: '9999px',
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent-text)',
+                      }}
+                    >
+                      {item.badge}
                     </span>
-                  </button>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
-                  {isSemester2 && (
+          {/* Right: Cmd+K, Notifications, Theme, Account Pill */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <button
+              type="button"
+              onClick={() => setIsCommandOpen(true)}
+              className="studio-btn-secondary hidden lg:inline-flex"
+              style={{
+                padding: '0.38rem 0.65rem',
+                borderRadius: '10px',
+                fontSize: '0.75rem',
+                color: 'var(--text-secondary)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              title="Open Command Launcher (⌘K)"
+            >
+              <Search size={13} />
+              <span className="font-mono" style={{ fontSize: '0.68rem' }}>⌘K</span>
+            </button>
+
+            <NotificationBell onNavigate={(t) => navigateTo(t as ActiveTab)} />
+            <ThemeToggle />
+
+            {/* Profile Popover Button */}
+            <div ref={accountMenuRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                onClick={() => setIsAccountMenuOpen((prev) => !prev)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  padding: '0.26rem 0.52rem 0.26rem 0.3rem',
+                  borderRadius: '9999px',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                  cursor: 'pointer',
+                }}
+              >
+                <span
+                  className="font-display"
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: '9999px',
+                    backgroundColor: 'var(--accent-soft)',
+                    border: '1px solid var(--accent-border)',
+                    color: 'var(--accent-text)',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {initials}
+                </span>
+                <span className="hidden xl:inline" style={{ fontSize: '0.79rem', fontWeight: 600, maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {displayName.split(' ')[0]}
+                </span>
+                <ChevronDown size={13} style={{ color: 'var(--text-muted)' }} />
+              </button>
+
+              {isAccountMenuOpen && (
+                <div
+                  className="studio-enter"
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: 'calc(100% + 10px)',
+                    width: '270px',
+                    backgroundColor: 'var(--bg-surface)',
+                    border: '1px solid var(--border-strong)',
+                    borderRadius: '16px',
+                    boxShadow: 'var(--shadow-float)',
+                    padding: '0.65rem',
+                    zIndex: 95,
+                  }}
+                >
+                  <div style={{ padding: '0.55rem 0.65rem 0.75rem', borderBottom: '1px solid var(--border-subtle)', marginBottom: '0.45rem' }}>
+                    <div className="font-display" style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                      {displayName}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', wordBreak: 'break-all', marginTop: 2 }}>
+                      {user.email}
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.55rem', flexWrap: 'wrap' }}>
+                      <StatusPill tone="cobalt">{roleBadgeLabel}</StatusPill>
+                      {!isSupervisor && !isAdministrator && profile?.grade_level && (
+                        <StatusPill tone="neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                          Grade {profile.grade_level}
+                        </StatusPill>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Active Term Mini Bar */}
+                  <div className="studio-well" style={{ padding: '0.55rem 0.7rem', marginBottom: '0.45rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                      <span style={{ fontWeight: 600 }}>{semesterMeta.name}</span>
+                      <span className="font-mono tabular-nums">{semesterMeta.progressPct}%</span>
+                    </div>
+                    <div style={{ height: 4, borderRadius: '9999px', backgroundColor: 'var(--border-subtle)', overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: `${semesterMeta.progressPct}%`, backgroundColor: 'var(--accent)' }} />
+                    </div>
+                  </div>
+
+                  {isLeadership && (
                     <button
                       type="button"
-                      className={`stitch-nav-item ${activeTab === 'annual_projects_desk' ? 'active' : ''}`}
-                      onClick={() => navigateTo('annual_projects_desk')}
+                      className="studio-btn-ghost"
+                      style={{ width: '100%', justifyContent: 'flex-start' }}
+                      onClick={() => navigateTo(isInGovernance ? 'dashboard' : 'review')}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <Star size={15} />
-                        <span>Annual Projects Desk</span>
-                      </span>
+                      <Sliders size={14} />
+                      <span>{isInGovernance ? 'Switch to Member Portal' : 'Open Council Governance'}</span>
                     </button>
                   )}
 
                   <button
                     type="button"
-                    className={`stitch-nav-item ${activeTab === 'attendance' ? 'active' : ''}`}
-                    onClick={() => navigateTo('attendance')}
+                    className="studio-btn-ghost"
+                    style={{ width: '100%', justifyContent: 'flex-start' }}
+                    onClick={() => {
+                      setIsAccountMenuOpen(false);
+                      setIsChangePasswordOpen(true);
+                    }}
                   >
-                    <span className="flex items-center gap-2.5">
-                      <CalendarCheck size={15} />
-                      <span>Attendance Calendar</span>
-                    </span>
+                    <Key size={14} />
+                    <span>Change Access Code</span>
                   </button>
 
-                  <button
-                    type="button"
-                    className={`stitch-nav-item ${activeTab === 'treasury' ? 'active' : ''}`}
-                    onClick={() => navigateTo('treasury')}
+                  <a
+                    href="/terms"
+                    className="studio-btn-ghost"
+                    style={{ width: '100%', justifyContent: 'flex-start', textDecoration: 'none' }}
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        navigateTo('terms');
+                      }
+                    }}
                   >
-                    <span className="flex items-center gap-2.5">
-                      <Coins size={15} />
-                      <span>Chapter Treasury</span>
-                    </span>
-                  </button>
+                    <FileText size={14} />
+                    <span>Terms of Use</span>
+                  </a>
 
-                  <button
-                    type="button"
-                    className={`stitch-nav-item ${activeTab === 'semesters' ? 'active' : ''}`}
-                    onClick={() => navigateTo('semesters')}
+                  <a
+                    href="/privacy"
+                    className="studio-btn-ghost"
+                    style={{ width: '100%', justifyContent: 'flex-start', textDecoration: 'none' }}
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        navigateTo('privacy');
+                      }
+                    }}
                   >
-                    <span className="flex items-center gap-2.5">
-                      <Calendar size={15} />
-                      <span>Semester Manager</span>
-                    </span>
-                  </button>
+                    <Scale size={14} />
+                    <span>Privacy Policy</span>
+                  </a>
 
-                  <button
-                    type="button"
-                    className={`stitch-nav-item ${activeTab === 'rules_management' ? 'active' : ''}`}
-                    onClick={() => navigateTo('rules_management')}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Scale size={15} />
-                      <span>Rules &amp; Policies</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`stitch-nav-item ${activeTab === 'roster' ? 'active' : ''}`}
-                    onClick={() => navigateTo('roster')}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Users size={15} />
-                      <span>Chapter Members</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`stitch-nav-item ${activeTab === 'allowlist' ? 'active' : ''}`}
-                    onClick={() => navigateTo('allowlist')}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <ShieldCheck size={15} />
-                      <span>Access Control</span>
-                    </span>
-                  </button>
-                </>
+                  <div style={{ borderTop: '1px solid var(--border-subtle)', marginTop: '0.4rem', paddingTop: '0.4rem' }}>
+                    <button
+                      type="button"
+                      className="studio-btn-ghost"
+                      style={{ width: '100%', justifyContent: 'flex-start', color: 'var(--sig-rose-text)' }}
+                      onClick={signOut}
+                    >
+                      <LogOut size={14} />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
               )}
-            </>
-          )}
-        </nav>
-
-        {/* Member Profile Lockup (Bottom Anchor matching Stitch HTML) */}
-        <div className="p-5 border-t border-surface-container-highest bg-surface">
-          {user ? (
-            <div>
-              <div className="flex items-center space-x-3">
-                <div className="w-9 h-9 bg-primary-container text-white flex items-center justify-center font-label-md text-label-md font-semibold tracking-wider flex-shrink-0">
-                  {(profile?.full_name || user.email || 'M')
-                    .split(' ')
-                    .map((n: string) => n[0])
-                    .join('')
-                    .slice(0, 2)
-                    .toUpperCase()}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="font-label-md text-label-md font-semibold text-primary truncate">
-                    {profile?.full_name || (user?.email?.toLowerCase() === 'hiraqihoussaini@cas.ac.ma' ? 'Hamza Iraqi Houssaini' : user?.email?.split('@')[0] || 'Member')}
-                  </div>
-                  <div className="font-body-sm text-[12px] text-on-surface-variant truncate">
-                    {role || (user?.user_metadata?.role as string) || 'Member'}
-                  </div>
-                </div>
-              </div>
-              <div className="mt-3 flex items-center justify-between text-xs font-label-sm uppercase tracking-wider pt-2.5 border-t border-surface-container-highest">
-                <button
-                  type="button"
-                  onClick={() => navigateTo('legal')}
-                  className="text-on-surface-variant hover:text-primary transition-colors underline underline-offset-2 cursor-pointer"
-                >
-                  Terms &amp; Privacy
-                </button>
-                <button
-                  type="button"
-                  onClick={signOut}
-                  className="text-secondary hover:text-primary transition-colors underline underline-offset-2 cursor-pointer"
-                >
-                  Sign Out
-                </button>
-              </div>
             </div>
-          ) : (
-            <div className="font-label-sm text-label-sm uppercase text-on-surface-variant">
-              Guest Session
-            </div>
-          )}
-        </div>
 
-      </aside>
-
-      {/* Stitch Fixed Top Utility Header */}
-      <header className="stitch-top-header">
-        
-        {/* Left: Mobile Drawer Toggle & Academic Session Indicator */}
-        <div className="flex items-center space-x-3 sm:space-x-4">
-          <button
-            type="button"
-            onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-            className="stitch-mobile-toggle"
-            aria-label="Toggle portal navigation"
-          >
-            <span className="material-symbols-outlined text-lg">
-              {isMobileSidebarOpen ? 'close' : 'menu'}
-            </span>
-          </button>
-        </div>
-
-        {/* Right: Actions & Profile */}
-        <div className="flex items-center space-x-4">
-          {user ? (
-            <div className="flex items-center space-x-3">
-              
-              {/* Standing Badge - only show when on probation, restricted, or graduated */}
-              {isGraduated ? (
-                <span className="status-pill" style={{ backgroundColor: '#EDE9FE', color: '#6D28D9', fontSize: '0.72rem', border: '1px solid #DDD6FE' }}>
-                  <Award size={12} /> Graduate Honors
-                </span>
-              ) : isRestricted ? (
-                <span className="status-pill ineligible" style={{ fontSize: '0.72rem' }}>
-                  <ShieldAlert size={12} /> Restricted
-                </span>
-              ) : profile?.is_on_probation ? (
-                <span className="status-pill" style={{ backgroundColor: '#FEF3C7', color: '#92400E', fontSize: '0.72rem' }}>
-                  <AlertTriangle size={12} /> Probation
-                </span>
-              ) : null}
-
-              {/* In-App Notification Bell */}
-              <NotificationBell onNavigate={(tab) => navigateTo(tab as ActiveTab)} />
-
+            {isLeadership && !isRestricted && (
               <button
                 type="button"
-                className="btn-secondary"
-                style={{ fontSize: '11px', padding: '0.4rem 0.75rem' }}
-                onClick={() => setIsChangePasswordOpen(true)}
-                title="Change your personal passcode"
+                onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                className="studio-btn-ghost md:hidden"
+                style={{ padding: '0.42rem' }}
+                aria-label="Toggle space menu"
               >
-                <Key size={13} /> Change Code
+                {isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
               </button>
+            )}
+          </div>
+        </header>
+      </div>
 
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ fontSize: '11px', padding: '0.4rem 0.75rem' }}
-                onClick={signOut}
-              >
-                <LogOut size={13} /> Sign Out
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => setIsAuthModalOpen(true)}
-            >
-              <LogIn size={14} /> Sign In
-            </button>
-          )}
-        </div>
-      </header>
-
-      {/* Stitch Main Content Area */}
-      <main className="stitch-main-content">
-        <ErrorBoundary
-          fallbackTitle="Unable to Display Portal View"
-          fallbackMessage="An unexpected error occurred while loading this section. Please try again or return to the dashboard."
-          onReset={() => navigateTo((isAdministrator || isSupervisor) ? 'review' : 'dashboard')}
+      {/* Mobile Space Drawer */}
+      {isMobileMenuOpen && isLeadership && !isRestricted && (
+        <div
+          className="studio-modal-backdrop"
+          style={{ alignItems: 'flex-end', padding: '0.75rem' }}
+          onClick={() => setIsMobileMenuOpen(false)}
         >
-          {isAdministrator ? (
-            <>
-              {activeTab === 'review' && <TwoStageReviewDesk />}
-              {activeTab === 'legal' && (
-                <TermsAndPrivacyView
-                  initialTab={window.location.pathname.includes('privacy') ? 'privacy' : 'terms'}
-                  onBack={() => navigateTo('review')}
-                />
-              )}
-            </>
+          <div
+            className="studio-modal"
+            style={{ maxWidth: '480px', padding: '1rem' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+              <span className="font-display" style={{ fontWeight: 700, fontSize: '1rem' }}>
+                Switch Workspace
+              </span>
+              <button type="button" className="studio-btn-ghost" onClick={() => setIsMobileMenuOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+              {[
+                { id: 'dashboard' as ActiveTab, label: 'Member Dashboard' },
+                { id: 'projects' as ActiveTab, label: 'Opportunities & Projects' },
+                { id: 'review' as ActiveTab, label: 'Project Reviews' },
+                { id: 'roster' as ActiveTab, label: 'Members & Access' },
+                { id: 'attendance' as ActiveTab, label: 'Attendance Calendar' },
+                { id: 'treasury' as ActiveTab, label: 'Chapter Treasury' },
+                { id: 'semesters' as ActiveTab, label: 'Chapter Settings' },
+                { id: 'screener' as ActiveTab, label: 'Academic Eligibility' },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={activeTab === item.id ? 'studio-btn-primary' : 'studio-btn-secondary'}
+                  style={{ justifyContent: 'flex-start', fontSize: '0.8rem' }}
+                  onClick={() => navigateTo(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Centered Studio Workspace */}
+      <main className="studio-workspace">
+        <ErrorBoundary onReset={() => navigateTo(isAdministrator || isSupervisor ? 'review' : 'dashboard')}>
+          {isRestricted ? (
+            activeTab === 'terms' ? (
+              <TermsOfUsePage onBack={() => navigateTo('dashboard')} onNavigate={(t) => navigateTo(t)} />
+            ) : activeTab === 'privacy' ? (
+              <PrivacyPolicyPage onBack={() => navigateTo('dashboard')} onNavigate={(t) => navigateTo(t)} />
+            ) : (
+              <div className="studio-card studio-enter" style={{ maxWidth: '640px', margin: '2rem auto', padding: '2rem', borderColor: 'var(--sig-rose-border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '1rem' }}>
+                  <div
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: '12px',
+                      backgroundColor: 'var(--sig-rose-bg)',
+                      border: '1px solid var(--sig-rose-border)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--sig-rose-text)',
+                    }}
+                  >
+                    <ShieldAlert size={22} />
+                  </div>
+                  <div>
+                    <StatusPill tone="rose">Account Suspended</StatusPill>
+                    <h2 className="font-display" style={{ margin: '0.35rem 0 0', fontSize: '1.35rem' }}>
+                      Membership Under Review
+                    </h2>
+                  </div>
+                </div>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 1.25rem' }}>
+                  {profile?.restricted_reason || 'Your chapter standing is currently restricted under CAS NHS attendance or participation policies.'}
+                </p>
+                <div className="studio-well" style={{ padding: '0.95rem 1rem', fontSize: '0.83rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
+                  Contact Chapter Leadership or your Faculty Advisor within 7 days of restriction if you wish to submit an appeal.
+                </div>
+                <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+                  <a
+                    href="/terms"
+                    className="studio-btn-secondary"
+                    style={{ textDecoration: 'none' }}
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        navigateTo('terms');
+                      }
+                    }}
+                  >
+                    Terms of Use
+                  </a>
+                  <a
+                    href="/privacy"
+                    className="studio-btn-secondary"
+                    style={{ textDecoration: 'none' }}
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        navigateTo('privacy');
+                      }
+                    }}
+                  >
+                    Privacy Policy
+                  </a>
+                  <button type="button" className="studio-btn-danger" onClick={signOut}>
+                    <LogOut size={14} /> Sign Out
+                  </button>
+                </div>
+              </div>
+            )
+          ) : isAdministrator ? (
+            activeTab === 'terms' ? (
+              <TermsOfUsePage onBack={() => navigateTo('review')} onNavigate={(t) => navigateTo(t)} />
+            ) : activeTab === 'privacy' ? (
+              <PrivacyPolicyPage onBack={() => navigateTo('review')} onNavigate={(t) => navigateTo(t)} />
+            ) : (
+              <TwoStageReviewDesk />
+            )
           ) : isSupervisor ? (
             <>
               {activeTab === 'review' && <TwoStageReviewDesk />}
-              {activeTab === 'roster' && <MemberRosterManager />}
-              {activeTab === 'legal' && (
-                <TermsAndPrivacyView
-                  initialTab={window.location.pathname.includes('privacy') ? 'privacy' : 'terms'}
-                  onBack={() => navigateTo('review')}
+              {activeTab === 'screener' && (
+                <ScreenerView
+                  initialFile={pendingScreenerFile}
+                  onInitialFileConsumed={() => setPendingScreenerFile(null)}
                 />
               )}
-            </>
-          ) : isRestricted ? (
-            <>
-              {activeTab === 'legal' ? (
-                <TermsAndPrivacyView
-                  initialTab={window.location.pathname.includes('privacy') ? 'privacy' : 'terms'}
-                  onBack={() => navigateTo('dashboard')}
-                />
-              ) : (
-                <MemberDashboard onNavigate={(t) => navigateTo(t as ActiveTab)} />
+              {activeTab === 'roster' && <MemberRosterManager />}
+              {activeTab === 'terms' && (
+                <TermsOfUsePage onBack={() => navigateTo('review')} onNavigate={(t) => navigateTo(t)} />
+              )}
+              {activeTab === 'privacy' && (
+                <PrivacyPolicyPage onBack={() => navigateTo('review')} onNavigate={(t) => navigateTo(t)} />
               )}
             </>
           ) : (
             <>
               {activeTab === 'dashboard' && <MemberDashboard onNavigate={(t) => navigateTo(t as ActiveTab)} />}
               {activeTab === 'projects' && <MyProjectsView />}
-              {activeTab === 'annual_projects_desk' && isLeadership && isSemester2 && (
-                <AnnualProjectsManager />
+              {activeTab === 'screener' && (
+                <ScreenerView
+                  initialFile={pendingScreenerFile}
+                  onInitialFileConsumed={() => setPendingScreenerFile(null)}
+                />
               )}
               {activeTab === 'rules' && <ChapterRules onNavigate={(t) => navigateTo(t as ActiveTab)} />}
-              {activeTab === 'rules_management' && isLeadership && <RulesManagementDesk />}
               {activeTab === 'review' && isLeadership && <TwoStageReviewDesk />}
-              {activeTab === 'review' && !isLeadership && (
-                // Non-leadership members who navigate directly to /review_desk are sent to dashboard
-                <MemberDashboard onNavigate={(t) => navigateTo(t as ActiveTab)} />
-              )}
               {activeTab === 'attendance' && isLeadership && <AttendanceSheet />}
-              {activeTab === 'roster' && isLeadership && <MemberRosterManager />}
-              {activeTab === 'semesters' && isLeadership && <SemesterSettings />}
               {activeTab === 'treasury' && isLeadership && <ChapterTreasuryLedger />}
-              {activeTab === 'allowlist' && isLeadership && <AllowlistManager />}
-              {activeTab === 'legal' && (
-                <TermsAndPrivacyView
-                  initialTab={window.location.pathname.includes('privacy') ? 'privacy' : 'terms'}
-                  onBack={() => navigateTo('dashboard')}
-                />
+              {PEOPLE_TABS.includes(activeTab) && isLeadership && renderPeopleStudio()}
+              {CONTROL_TABS.includes(activeTab) && isLeadership && renderControlStudio()}
+              {activeTab === 'terms' && (
+                <TermsOfUsePage onBack={() => navigateTo('dashboard')} onNavigate={(t) => navigateTo(t)} />
+              )}
+              {activeTab === 'privacy' && (
+                <PrivacyPolicyPage onBack={() => navigateTo('dashboard')} onNavigate={(t) => navigateTo(t)} />
               )}
             </>
           )}
         </ErrorBoundary>
       </main>
 
-      {/* Auth Modal */}
+      {/* Mobile Floating Bottom Dock */}
+      {!isRestricted && (
+        <nav className="studio-mobile-dock" aria-label="Mobile Navigation">
+          {mobileDockItems.map((item) => {
+            const isActive = item.activeMatch ? item.activeMatch(activeTab) : activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateTo(item.id)}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 3,
+                  padding: '0.45rem 0.25rem',
+                  borderRadius: '12px',
+                  border: 'none',
+                  backgroundColor: isActive ? 'var(--accent-soft)' : 'transparent',
+                  color: isActive ? 'var(--accent-text)' : 'var(--text-muted)',
+                  fontSize: '0.67rem',
+                  fontWeight: isActive ? 700 : 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         onSuccess={handleAuthSuccess}
+        onNavigate={(t) => {
+          setIsAuthModalOpen(false);
+          navigateTo(t);
+        }}
       />
-
-      {/* Change Password / Access Code Modal */}
-      <ChangePasswordModal
-        isOpen={isChangePasswordOpen}
-        onClose={() => setIsChangePasswordOpen(false)}
-      />
-
+      <ChangePasswordModal isOpen={isChangePasswordOpen} onClose={() => setIsChangePasswordOpen(false)} />
+      {commandPalette}
     </div>
   );
 }
 
 export function App() {
   return (
-    <AuthProvider>
-      <ConfirmProvider>
-        <PortalContent />
-      </ConfirmProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <ConfirmProvider>
+          <PortalContent />
+        </ConfirmProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

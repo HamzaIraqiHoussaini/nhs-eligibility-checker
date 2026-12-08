@@ -36,21 +36,18 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
-      const title = this.props.fallbackTitle || 'Unable to display this view';
+      const title = this.props.fallbackTitle || 'Unable to display this studio';
       const message =
         this.props.fallbackMessage ||
-        'An unexpected error occurred while loading this component. Your data remains safe.';
+        'An unexpected error occurred while rendering this view. Your data remains safe.';
 
       return (
         <div
-          className="sharp-card"
+          className="studio-card"
           style={{
             margin: '2rem auto',
-            maxWidth: '640px',
-            padding: '2.5rem 2rem',
-            backgroundColor: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: '12px',
+            maxWidth: '620px',
+            padding: '2.25rem 2rem',
             textAlign: 'center',
           }}
         >
@@ -59,23 +56,24 @@ export class ErrorBoundary extends Component<Props, State> {
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '48px',
-              height: '48px',
-              backgroundColor: '#FEF2F2',
-              borderRadius: '50%',
-              color: 'var(--color-terracotta)',
+              width: 48,
+              height: 48,
+              backgroundColor: 'var(--sig-rose-bg)',
+              border: '1px solid var(--sig-rose-border)',
+              borderRadius: '14px',
+              color: 'var(--sig-rose-text)',
               marginBottom: '1rem',
             }}
           >
-            <AlertTriangle size={24} />
+            <AlertTriangle size={22} />
           </div>
 
           <h2
+            className="font-display"
             style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '1.4rem',
-              color: 'var(--color-navy)',
-              margin: '0 0 0.5rem',
+              fontSize: '1.35rem',
+              color: 'var(--text-primary)',
+              margin: '0 0 0.45rem',
             }}
           >
             {title}
@@ -84,9 +82,9 @@ export class ErrorBoundary extends Component<Props, State> {
           <p
             style={{
               fontSize: '0.88rem',
-              color: 'var(--color-text-secondary)',
-              lineHeight: 1.6,
-              margin: '0 0 1.5rem',
+              color: 'var(--text-secondary)',
+              lineHeight: 1.55,
+              margin: '0 0 1.4rem',
             }}
           >
             {message}
@@ -94,15 +92,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
           {this.state.error && (
             <div
+              className="studio-well font-mono"
               style={{
-                marginBottom: '1.5rem',
+                marginBottom: '1.4rem',
                 textAlign: 'left',
-                backgroundColor: 'var(--color-canvas)',
-                border: '1px solid var(--color-border)',
                 padding: '0.75rem 1rem',
-                fontSize: '0.78rem',
-                fontFamily: 'monospace',
-                color: 'var(--color-text-muted)',
+                fontSize: '0.76rem',
+                color: 'var(--sig-rose-text)',
                 maxHeight: '120px',
                 overflowY: 'auto',
                 whiteSpace: 'pre-wrap',
@@ -113,30 +109,17 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
           )}
 
-          <div
-            style={{
-              display: 'flex',
-              gap: '0.75rem',
-              justifyContent: 'center',
-              flexWrap: 'wrap',
-            }}
-          >
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={this.handleReset}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
+          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button type="button" className="studio-btn-primary" onClick={this.handleReset}>
               <RefreshCw size={14} /> Try Again
             </button>
             <button
               type="button"
-              className="btn-secondary"
+              className="studio-btn-secondary"
               onClick={() => {
                 this.setState({ hasError: false, error: null });
                 window.location.href = '/dashboard';
               }}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <Home size={14} /> Return to Dashboard
             </button>

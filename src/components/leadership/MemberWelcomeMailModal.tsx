@@ -13,6 +13,7 @@ import {
   Eye,
   FileText,
 } from 'lucide-react';
+import { SegmentedControl, StatusPill } from '../ui/StudioPrimitives';
 
 interface MemberWelcomeMailModalProps {
   isOpen: boolean;
@@ -96,70 +97,54 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
       : 'Member';
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(10, 30, 63, 0.75)',
-        backdropFilter: 'blur(4px)',
-        zIndex: 9999,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1.25rem',
-        overflowY: 'auto',
-      }}
-      onClick={onClose}
-    >
+    <div className="studio-modal-backdrop" style={{ zIndex: 9999 }} onClick={onClose}>
       <div
-        className="sharp-card"
+        className="studio-modal"
         style={{
           width: '100%',
           maxWidth: '780px',
           maxHeight: '92vh',
           display: 'flex',
           flexDirection: 'column',
-          backgroundColor: '#FFFFFF',
-          borderRadius: '8px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+          padding: 0,
           overflow: 'hidden',
-          border: '1px solid var(--color-border)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Top Header */}
+        {/* Top Studio Modal Header */}
         <div
           style={{
             padding: '1.25rem 1.5rem',
-            backgroundColor: 'var(--color-navy)',
-            color: '#FFFFFF',
+            backgroundColor: 'var(--bg-elevated)',
+            borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            borderBottom: '3px solid var(--color-gold)',
+            gap: '1rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
             <div
               style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '6px',
-                backgroundColor: 'rgba(197, 155, 39, 0.2)',
-                border: '1px solid var(--color-gold)',
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
+                backgroundColor: 'var(--accent-soft)',
+                border: '1px solid var(--accent-border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'var(--color-gold)',
+                color: 'var(--accent-text)',
+                flexShrink: 0,
               }}
             >
               <Mail size={18} />
             </div>
             <div>
-              <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--color-gold)', fontWeight: 700 }}>
-                Automated Dispatch & Credentials Center
+              <div className="studio-eyebrow" style={{ color: 'var(--accent-text)' }}>
+                Automated Dispatch &amp; Credentials Center
               </div>
-              <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.25rem', margin: 0, color: '#FFFFFF' }}>
+              <h2 className="font-display" style={{ fontSize: '1.3rem', fontWeight: 700, margin: '0.12rem 0 0', color: 'var(--text-primary)' }}>
                 {isReset ? 'Access Code Reset Email' : 'Member Invitation Email'}
               </h2>
             </div>
@@ -168,27 +153,19 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'rgba(255, 255, 255, 0.7)',
-              cursor: 'pointer',
-              padding: '0.35rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '4px',
-            }}
+            className="studio-btn-ghost"
+            style={{ width: '36px', height: '36px', borderRadius: '9999px', padding: 0, border: '1px solid var(--border-subtle)' }}
+            aria-label="Close modal"
           >
-            <X size={20} />
+            <X size={17} />
           </button>
         </div>
 
         {/* Real-Time Transmission Status Banner */}
         <div
           style={{
-            padding: '0.85rem 1.5rem',
-            borderBottom: '1px solid var(--color-border)',
+            padding: '0.9rem 1.5rem',
+            borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -196,38 +173,38 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
             gap: '0.75rem',
             backgroundColor:
               deliveryStatus === 'sent'
-                ? '#F0FDF4'
+                ? 'var(--sig-emerald-bg)'
                 : deliveryStatus === 'sending'
-                ? '#EFF6FF'
+                ? 'var(--sig-amber-bg)'
                 : deliveryStatus === 'failed'
-                ? '#FEF2F2'
-                : '#F8FAFC',
+                ? 'var(--sig-rose-bg)'
+                : 'var(--bg-well)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             {deliveryStatus === 'sending' ? (
-              <RefreshCw size={18} className="animate-spin" color="#2563EB" />
+              <RefreshCw size={18} className="animate-spin" color="var(--sig-amber-text)" />
             ) : deliveryStatus === 'sent' ? (
-              <Check size={18} color="#16A34A" />
+              <Check size={18} color="var(--sig-emerald-text)" />
             ) : deliveryStatus === 'failed' ? (
-              <AlertCircle size={18} color="#DC2626" />
+              <AlertCircle size={18} color="var(--sig-rose-text)" />
             ) : (
-              <ShieldCheck size={18} color="#4338CA" />
+              <ShieldCheck size={18} color="var(--accent-text)" />
             )}
 
             <div>
               <span
                 style={{
-                  fontSize: '0.82rem',
+                  fontSize: '0.84rem',
                   fontWeight: 700,
                   color:
                     deliveryStatus === 'sent'
-                      ? '#166534'
+                      ? 'var(--sig-emerald-text)'
                       : deliveryStatus === 'sending'
-                      ? '#1E40AF'
+                      ? 'var(--sig-amber-text)'
                       : deliveryStatus === 'failed'
-                      ? '#991B1B'
-                      : '#3730A3',
+                      ? 'var(--sig-rose-text)'
+                      : 'var(--text-primary)',
                 }}
               >
                 {deliveryStatus === 'sending' && 'Sending automated email via CAS Google Services...'}
@@ -235,40 +212,32 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
                 {deliveryStatus === 'simulated' && 'Automated Dispatch Logged & Available'}
                 {deliveryStatus === 'failed' && (errorMessage || 'Email delivery failed')}
               </span>
-              <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: '1px' }}>
-                Recipient: <strong>{recipientEmail}</strong> ({recipientName}) • Role: {roleLabel}
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                Recipient: <strong style={{ color: 'var(--text-primary)' }}>{recipientEmail}</strong> ({recipientName}) &bull; Role:{' '}
+                <StatusPill tone="cobalt">{roleLabel}</StatusPill>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            {gmailComposeUrl && (
-              <a
-                href={gmailComposeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-secondary"
-                style={{
-                  fontSize: '0.75rem',
-                  padding: '0.35rem 0.65rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  textDecoration: 'none',
-                }}
-              >
-                <ExternalLink size={12} /> Open in CAS Gmail
-              </a>
-            )}
-          </div>
+          {gmailComposeUrl && (
+            <a
+              href={gmailComposeUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="studio-btn-secondary"
+              style={{ fontSize: '0.76rem', padding: '0.38rem 0.75rem', textDecoration: 'none' }}
+            >
+              <ExternalLink size={12} /> Open in CAS Gmail
+            </a>
+          )}
         </div>
 
         {/* Passcode Quick Bar */}
         <div
           style={{
-            padding: '0.85rem 1.5rem',
-            backgroundColor: '#0F172A',
-            color: '#FFFFFF',
+            padding: '0.9rem 1.5rem',
+            backgroundColor: 'var(--bg-well)',
+            borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -276,18 +245,20 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
             gap: '1rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#94A3B8', fontWeight: 600 }}>
-              One-Time Access Passcode:
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+            <span className="studio-label">One-Time Access Passcode:</span>
             <span
+              className="font-mono tabular-nums"
               style={{
-                fontFamily: 'monospace',
-                fontSize: '1.15rem',
-                fontWeight: 700,
-                color: '#38BDF8',
-                letterSpacing: '0.06em',
+                fontSize: '1.18rem',
+                fontWeight: 800,
+                color: 'var(--accent-text)',
+                letterSpacing: '0.08em',
                 userSelect: 'all',
+                padding: '0.2rem 0.65rem',
+                borderRadius: '8px',
+                backgroundColor: 'var(--accent-soft)',
+                border: '1px solid var(--accent-border)',
               }}
             >
               {accessCode}
@@ -296,17 +267,8 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
 
           <button
             type="button"
-            className="btn-primary"
-            style={{
-              fontSize: '0.76rem',
-              padding: '0.35rem 0.75rem',
-              backgroundColor: copiedCode ? '#16A34A' : 'var(--color-gold)',
-              color: copiedCode ? '#FFFFFF' : '#0A1E3F',
-              fontWeight: 700,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
+            className="studio-btn-primary"
+            style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem' }}
             onClick={handleCopyCode}
           >
             {copiedCode ? <Check size={13} /> : <Copy size={13} />}
@@ -317,66 +279,34 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
         {/* View Mode Toggle Bar */}
         <div
           style={{
-            padding: '0.65rem 1.5rem',
-            borderBottom: '1px solid var(--color-border)',
-            backgroundColor: '#F8FAFC',
+            padding: '0.7rem 1.5rem',
+            borderBottom: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--bg-surface)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
           }}
         >
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              type="button"
-              onClick={() => setActiveView('visual')}
-              style={{
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                padding: '0.3rem 0.7rem',
-                borderRadius: '4px',
-                border: activeView === 'visual' ? '1px solid var(--color-navy)' : '1px solid transparent',
-                backgroundColor: activeView === 'visual' ? '#FFFFFF' : 'transparent',
-                color: activeView === 'visual' ? 'var(--color-navy)' : 'var(--color-text-muted)',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
-            >
-              <Eye size={13} /> Rendered Email Preview
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('text')}
-              style={{
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                padding: '0.3rem 0.7rem',
-                borderRadius: '4px',
-                border: activeView === 'text' ? '1px solid var(--color-navy)' : '1px solid transparent',
-                backgroundColor: activeView === 'text' ? '#FFFFFF' : 'transparent',
-                color: activeView === 'text' ? 'var(--color-navy)' : 'var(--color-text-muted)',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
-            >
-              <FileText size={13} /> Plain Text Source
-            </button>
-          </div>
+          <SegmentedControl
+            options={[
+              { value: 'visual', label: 'Rendered Email Preview', icon: <Eye size={13} /> },
+              { value: 'text', label: 'Plain Text Source', icon: <FileText size={13} /> },
+            ]}
+            value={activeView}
+            onChange={(val) => setActiveView(val)}
+          />
 
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-              onClick={handleCopyBody}
-            >
-              {copiedBody ? <Check size={12} /> : <Copy size={12} />}
-              {copiedBody ? 'Copied Content!' : 'Copy Email Text'}
-            </button>
-          </div>
+          <button
+            type="button"
+            className="studio-btn-secondary"
+            style={{ fontSize: '0.76rem', padding: '0.38rem 0.78rem' }}
+            onClick={handleCopyBody}
+          >
+            {copiedBody ? <Check size={12} /> : <Copy size={12} />}
+            {copiedBody ? 'Copied Content!' : 'Copy Email Text'}
+          </button>
         </div>
 
         {/* Live Email Preview Body */}
@@ -385,17 +315,17 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
             flex: 1,
             overflowY: 'auto',
             padding: '1.25rem',
-            backgroundColor: '#F1F5F9',
+            backgroundColor: 'var(--bg-well)',
           }}
         >
           {activeView === 'visual' ? (
             <div
               style={{
                 backgroundColor: '#FFFFFF',
-                borderRadius: '6px',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
+                borderRadius: '12px',
+                boxShadow: 'var(--shadow-card)',
                 overflow: 'hidden',
-                border: '1px solid #CBD5E1',
+                border: '1px solid var(--border-strong)',
               }}
             >
               <div
@@ -413,7 +343,6 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
                 <div><strong>Subject:</strong> {emailTemplate.subject}</div>
               </div>
 
-              {/* Rendered HTML Container */}
               <iframe
                 title="Member Welcome Email Preview"
                 srcDoc={emailTemplate.htmlBody}
@@ -421,43 +350,40 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
                   width: '100%',
                   height: '420px',
                   border: 'none',
-                  backgroundColor: '#F1F5F9',
+                  backgroundColor: '#FFFFFF',
                 }}
               />
             </div>
           ) : (
             <pre
+              className="studio-card font-mono"
               style={{
                 margin: 0,
                 padding: '1.25rem',
-                backgroundColor: '#0F172A',
-                color: '#E2E8F0',
-                borderRadius: '6px',
                 fontSize: '0.8rem',
                 lineHeight: '1.6',
-                fontFamily: 'monospace',
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word',
                 maxHeight: '420px',
                 overflowY: 'auto',
+                color: 'var(--text-primary)',
               }}
             >
               {emailTemplate.plainText}
             </pre>
           )}
 
-          {/* Optional Resend Note Input */}
           {showCustomNoteInput && (
-            <div style={{ marginTop: '1rem', padding: '1rem', backgroundColor: '#FFFFFF', border: '1px solid var(--color-border)', borderRadius: '6px' }}>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-navy)', marginBottom: '0.35rem' }}>
+            <div className="studio-card" style={{ marginTop: '1rem', padding: '1rem' }}>
+              <label className="studio-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
                 Add Custom Personal Note to Email:
               </label>
               <textarea
                 rows={2}
+                className="studio-input"
                 placeholder="e.g. Welcome to the team! Looking forward to working with you on chapter projects this term."
                 value={customNote}
                 onChange={(e) => setCustomNote(e.target.value)}
-                style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--color-border)', fontSize: '0.82rem', marginBottom: '0.5rem' }}
               />
             </div>
           )}
@@ -467,8 +393,8 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
         <div
           style={{
             padding: '1rem 1.5rem',
-            backgroundColor: '#FFFFFF',
-            borderTop: '1px solid var(--color-border)',
+            backgroundColor: 'var(--bg-elevated)',
+            borderTop: '1px solid var(--border-subtle)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -476,49 +402,30 @@ export const MemberWelcomeMailModal: React.FC<MemberWelcomeMailModalProps> = ({
             gap: '0.75rem',
           }}
         >
-          <div>
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ fontSize: '0.78rem', padding: '0.4rem 0.8rem' }}
-              onClick={() => setShowCustomNoteInput(!showCustomNoteInput)}
-            >
-              {showCustomNoteInput ? 'Hide Custom Note' : '+ Add Personal Note'}
-            </button>
-          </div>
+          <button
+            type="button"
+            className="studio-btn-secondary"
+            style={{ fontSize: '0.78rem', padding: '0.45rem 0.9rem' }}
+            onClick={() => setShowCustomNoteInput(!showCustomNoteInput)}
+          >
+            {showCustomNoteInput ? 'Hide Custom Note' : '+ Add Personal Note'}
+          </button>
 
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', gap: '0.65rem' }}>
             {onResend && (
               <button
                 type="button"
-                className="btn-secondary"
+                className="studio-btn-secondary"
                 disabled={resending}
                 onClick={handleTriggerResend}
-                style={{
-                  fontSize: '0.82rem',
-                  padding: '0.45rem 1rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                }}
+                style={{ fontSize: '0.82rem', padding: '0.48rem 1rem' }}
               >
                 <RefreshCw size={13} className={resending ? 'animate-spin' : ''} />
                 {resending ? 'Resending...' : 'Resend Email'}
               </button>
             )}
 
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={onClose}
-              style={{
-                fontSize: '0.82rem',
-                padding: '0.45rem 1.25rem',
-                backgroundColor: 'var(--color-navy)',
-                color: '#FFFFFF',
-                fontWeight: 600,
-              }}
-            >
+            <button type="button" className="studio-btn-primary" onClick={onClose} style={{ fontSize: '0.82rem', padding: '0.48rem 1.25rem' }}>
               Done
             </button>
           </div>

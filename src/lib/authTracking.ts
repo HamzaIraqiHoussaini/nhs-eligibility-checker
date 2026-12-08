@@ -196,9 +196,11 @@ export interface DetailedAccountMetrics {
   totalMeetings: number;
   attendedMeetings: number;
   tardyMeetings: number;
+  excusedAbsences: number;
   unexcusedAbsences: number;
   effectiveAbsences: number;
   attendanceRatePercent: number;
+  rawAttendanceRatePercent: number;
   absencesLeftBeforeProbation: number;
 
   // Projects Metrics
@@ -249,11 +251,17 @@ export function calculateAccountMetrics(
   const totalMeetings = attendance.length;
   const attendedMeetings = attendance.filter(a => a.status === 'present').length;
   const tardyMeetings = attendance.filter(a => a.status === 'tardy').length;
+  const excusedAbsences = attendance.filter(a => a.status === 'excused').length;
   const unexcusedAbsences = attendance.filter(a => a.status === 'absent').length;
   const tardiesPerAbsence = rules.tardies_per_absence || 3;
   const absencesForProbation = rules.absences_for_probation || 2;
   const effectiveAbsences = unexcusedAbsences + Math.floor(tardyMeetings / tardiesPerAbsence);
-  const attendanceRatePercent = totalMeetings > 0 ? Math.round(((attendedMeetings + tardyMeetings * 0.5) / totalMeetings) * 100) : 100;
+  const attendedOrTardy = attendedMeetings + tardyMeetings;
+  const countableMeetings = Math.max(0, totalMeetings - excusedAbsences);
+  const attendanceRatePercent =
+    countableMeetings > 0 ? Math.round((attendedOrTardy / countableMeetings) * 100) : 100;
+  const rawAttendanceRatePercent =
+    totalMeetings > 0 ? Math.round((attendedOrTardy / totalMeetings) * 100) : 100;
   const absencesLeftBeforeProbation = Math.max(0, absencesForProbation - effectiveAbsences);
 
   // Projects metrics
@@ -289,9 +297,11 @@ export function calculateAccountMetrics(
       totalMeetings,
       attendedMeetings,
       tardyMeetings,
+      excusedAbsences,
       unexcusedAbsences,
       effectiveAbsences,
       attendanceRatePercent,
+      rawAttendanceRatePercent,
       absencesLeftBeforeProbation,
       totalProjectsProposed,
       totalProjectsApproved,
@@ -372,9 +382,11 @@ export function calculateAccountMetrics(
     totalMeetings,
     attendedMeetings,
     tardyMeetings,
+    excusedAbsences,
     unexcusedAbsences,
     effectiveAbsences,
     attendanceRatePercent,
+    rawAttendanceRatePercent,
     absencesLeftBeforeProbation,
     totalProjectsProposed,
     totalProjectsApproved,
